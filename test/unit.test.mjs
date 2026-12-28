@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as N from '../js/nutri.js';
-import { readBackup } from '../js/store.js';
+import { readBackup, data, goalOf, moveOf } from '../js/store.js';
+import * as M from '../js/move.js';
 import { fromOff, loadBls, searchLocal, bakery, everydayFoods, sameEan } from '../js/foods.js';
 import * as R from '../js/recipes.js';
 import { validEan } from '../js/scan.js';
@@ -100,7 +101,7 @@ test('Zielanpassung: höchstens 250 kcal, nie unter den Grundumsatz', () => {
   assert.equal(up.rest.kcal, 2650); assert.equal(up.train.kcal, 2950); assert.equal(up.rest.p, g.rest.p);
   assert.ok(Math.abs(4 * up.rest.p + 4 * up.rest.c + 9 * up.rest.f - 2650) <= 4);
   assert.equal(N.adjustGoals(g, 1500, 'lose', 0, 2300).rest.kcal, 2300);
-  assert.equal(N.adjustGoals(g, 2550, 'keep', .5, 1800).rest.kcal, 2400);
+  assert.equal(N.adjustGoals(g, 2550, 'keep', 150, 1800).rest.kcal, 2400);
 });
 test('Nährstoff-Suche findet bekannte Quellen', () => {
   const foods = everydayFoods(), top = (k, per) => N.sources(foods, k, per).slice(0, 12).map(x => x.f.name).join(', ');
@@ -154,4 +155,85 @@ test('Rezept-Datei: Export, Import, Fehler', () => {
   assert.equal(out.length, 2); assert.ok(out[0].id.startsWith('rec:')); assert.equal(Math.round(R.perPortion(out[0]).kcal), Math.round(R.perPortion(R.all()[0]).kcal));
   assert.throws(() => R.readFile('{"app":"eat"}'), /keine Rezept-Datei/); assert.throws(() => R.readFile('{"app":"eat-rezepte","rezepte":[{"name":"X","portions":0,"items":[]}]}'), /unvollständig: X/);
   assert.throws(() => R.readFile('{"app":"eat-rezepte","rezepte":[{"name":"X","portions":1,"items":[["Z999",5]]}]}'), /unbekannt/);
+});
+
+test('Verbrauch zählt nur über dem Ruheverbrauch', () => {
+  assert.equal(M.burn(3.5, 80, 60), 200);
+  assert.equal(M.burn(7.5, 80, 30), 260);
+  assert.equal(M.burn(1, 80, 60), 0);
+  for (const k of [...M.KINDS, M.LIFT]) assert.ok(k.name && k.levels.length > 1 && k.levels.every(([n, met]) => n && met > 1 && met < 16), k.id);
+});
+
+test('Schritte: nur über dem Alltag und nicht doppelt mit Läufen', () => {
+  const s = M.stepBurn({ steps: 12000, base: 7500, kg: 80, height: 180 });
+  assert.equal(s.extra, 4500);
+  assert.ok(s.kcal > 130 && s.kcal < 160, s.kcal);                       // 3,3 km gehen
+  assert.equal(M.stepBurn({ steps: 12000, base: 7500, kg: 80, height: 180, moves: [{ kind: 'run', min: 30 }] }).extra, 0);
+  assert.equal(M.stepBurn({ steps: 3000, base: 7500, kg: 80, height: 180 }).kcal, 0);
+});
+
+test('Schrittzahl aus der Zwischenablage', () => {
+  for (const [text, n] of [['8432', 8432], ['8.432 Schritte', 8432], ['12 345', 12345], ['8432,7', 8432], ['8,432.0', 8432], ['Heute: 950 Schritte', 950], ['keine', null], ['', null], ['123456789', null]]) assert.equal(M.parseSteps(text), n, text);
+});
+
+test('Plan-Export der Gym-App wird gelesen', () => {
+  const text = `# Trainingsplan-Export: PPL
+
+## Lesehilfe
+
+- Text
+
+## Plan: PPL
+
+- Tage: Pull, Push
+
+### Tag: Pull
+
+Einheiten an diesem Tag: 3
+
+| # | Übung | Typ | Plan | Ziel | Haupt | Neben |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Klimmzug | Körpergewicht | 4 × 6–10 | – | Rücken | Bizeps |
+| 2 | Rudern | Gewicht | 3 Sätze | – | Rücken | – |
+
+#### Klimmzug
+
+| Datum | Sätze |
+| --- | --- |
+| 1.12. | 8 8 |
+
+### Tag: Push
+
+Noch keine Übungen.
+
+### Auswertung des Plans
+
+| Muskelgruppe | Geplant direkt |
+| --- | --- |
+| Rücken | 7 |
+`;
+  const days = M.parsePlan(text);
+  assert.deepEqual(days.map(d => [d.name, d.plan, d.exercises.length]), [['Pull', 'PPL', 2], ['Push', 'PPL', 0]]);
+  assert.deepEqual(days[0].exercises[0], { name: 'Klimmzug', sets: 4, text: '4 × 6–10' });
+  assert.equal(days[0].exercises[1].sets, 3);
+  assert.equal(M.guessMinutes(days[0].exercises), 30);
+  assert.equal(M.guessMinutes(days[1].exercises), 60);
+  assert.deepEqual(M.parsePlan('nur Text'), []);
+});
+
+test('Tagesziel wächst mit Training, sonst gilt der pauschale Trainingstag', () => {
+  const day = '2026-03-02', s = data.settings;
+  s.profile = { weight: 80, height: 180, activity: 1.6 };
+  assert.equal(goalOf(day).kcal, 2400);
+  data.days.set(day, { id: day, train: true });
+  assert.equal(goalOf(day).kcal, 2700);
+  data.moves.set('a', { id: 'a', day, kind: 'lift', name: 'Pull', min: 60, kcal: 200, t: 1 });
+  assert.equal(goalOf(day).kcal, 2550);                                    // 75 % von 200, ohne Pauschale
+  assert.equal(goalOf(day).c, s.goals.rest.c + 38);
+  assert.equal(goalOf(day).p, s.goals.rest.p);
+  s.moveShare = 100;
+  data.days.set(day, { id: day, steps: 12000 });
+  assert.equal(moveOf(day).steps.extra, 4500);
+  assert.ok(goalOf(day).kcal > 2700 && goalOf(day).kcal < 2760);
+  s.moveShare = 75; s.profile = null; data.moves.clear(); data.days.clear();
 });

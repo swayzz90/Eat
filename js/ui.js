@@ -21,6 +21,8 @@ const ICONS = {
   scale: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 9.500a5.500 5.500 0 0 1 8 0l-2.200 2.300a2.500 2.500 0 0 0-3.600 0z"/>',
   search: '<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/>', trash: '<path d="M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7M10.500 11v5M13.500 11v5"/>',
   cal: '<rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/>', check: '<path d="m5 12.500 4.500 4.500L19 7.500"/>',
+  move: '<path d="M7 7.500v9M4 9.500v5M17 7.500v9M20 9.500v5M7 12h10"/>',
+  steps: '<path d="M8 4c2 0 3 2 3 4.500S10 13 10 13H6.500S5 10.500 5 8s1-4 3-4zM6.500 15.500H10V17a1.750 1.750 0 0 1-3.500 0zM16 7c2 0 3 1.500 3 4s-1.500 5-1.500 5H14s-1-2-1-4.500S14 7 16 7zM14 18.500h3.500V20A1.750 1.750 0 0 1 14 20z"/>',
   image: '<rect x="4" y="5" width="16" height="14" rx="3"/><path d="m4.500 16 4.500-4.500 4 4 2.500-2.500 4 4"/><circle cx="15" cy="9.500" r="1.200"/>',
 };
 export const icon = n => new Html(`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`);

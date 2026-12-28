@@ -9,6 +9,8 @@ Kalorien und Nährwerte zählen, kostenlos und ohne Konto. Alle Daten bleiben au
 - Eigene Ziele für Ruhe- und Trainingstage, Wasser, Gewicht mit Trend, Verlauf, Backup als Datei
 - Wochenbericht, Suche nach guten Nährstoffquellen, Verbrauch, der aus Essen und Gewicht mitlernt
 - Rezepte: Bibliothek mit 32 Rezepten, eigene Rezepte, Zutatenlisten einfügen, Wochenplan mit Einkaufsliste
+- Training und Aktivitäten: Trainingstage aus der Gym-App einfügen, Joggen, Inliner und mehr mit geschätztem Verbrauch, Schritte; das Tagesziel passt sich an
+- Vom linken Rand wischen geht eine Seite zurück
 - Vier Stile in fünf Farben
 
 ## Auf dem iPhone installieren
@@ -28,12 +30,13 @@ Kein Build-Schritt, keine Abhängigkeiten.
 | Bedienung im Browser testen (braucht Playwright) | `node test/e2e.mjs` |
 | Lebensmittelliste neu erzeugen | `python3 tools/bls.py BLS_4_0_Daten_2025_DE.xlsx` |
 
-`js/nutri.js` rechnet (Summen, Punkte, Ziele, Trend), `js/store.js` speichert in IndexedDB, `js/foods.js` sucht Lebensmittel, `js/scan.js` liest Strichcodes, `js/recipes.js` kümmert sich um Rezepte, `js/app.js` zeigt die Ansichten. Alltagsnamen und Portionen stehen in `tools/alltag.txt`, die mitgelieferten Rezepte in `data/rezepte.json`. Sie sind für die App geschrieben. Rezepte aus Büchern gehören nicht ins Repo, die App liest sie als Datei ein und speichert sie nur auf dem Gerät.
+`js/nutri.js` rechnet (Summen, Punkte, Ziele, Trend), `js/store.js` speichert in IndexedDB, `js/foods.js` sucht Lebensmittel, `js/scan.js` liest Strichcodes, `js/recipes.js` kümmert sich um Rezepte, `js/move.js` um Training und Schritte, `js/app.js` zeigt die Ansichten. Alltagsnamen und Portionen stehen in `tools/alltag.txt`, die mitgelieferten Rezepte in `data/rezepte.json`. Sie sind für die App geschrieben. Rezepte aus Büchern gehören nicht ins Repo, die App liest sie als Datei ein und speichert sie nur auf dem Gerät.
 
 Bei jeder Änderung `VERSION` in `sw.js` und `js/app.js` erhöhen, sonst zeigt das Handy den alten Stand.
 
 ## Quellen und Lizenzen
 
+- Energieverbrauch: MET-Werte aus dem [Compendium of Physical Activities](https://pacompendium.com) (2024). Gerechnet wird (MET − 1) × kg × Stunden.
 - Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 — Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de). Für `data/bls.json` wurden Nährstoffe ausgewählt, Werte gerundet, Spuren als 0 gesetzt, ein offensichtlicher Ausreißer (Vitamin A bei Magermilch) entfernt sowie Alltagsnamen und Portionen ergänzt.
 - Markenprodukte: [Open Food Facts](https://world.openfoodfacts.org), [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Wird live abgefragt und liegt nicht im Repo.
 - Strichcode-Leser: [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), MIT, siehe `vendor/zxing-wasm-LICENSE.txt`.
