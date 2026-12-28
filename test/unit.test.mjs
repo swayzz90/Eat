@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as N from '../js/nutri.js';
 import { readBackup } from '../js/store.js';
 import { fromOff, loadBls, searchLocal, bakery, everydayFoods, sameEan } from '../js/foods.js';
+import * as R from '../js/recipes.js';
 import { validEan } from '../js/scan.js';
 
 const bls = JSON.parse(readFileSync(new URL('../data/bls.json', import.meta.url)));
@@ -114,4 +115,43 @@ test('Wochenbericht', () => {
 });
 test('Budgets je Mahlzeit', () => {
   assert.deepEqual(N.mealBudgets(2400), [600, 800, 800, 200]); assert.deepEqual(N.mealBudgets(2000, [20, 40, 30, 10]), [400, 800, 600, 200]);
+});
+
+// ---------- Rezepte ----------
+const library = JSON.parse(readFileSync(new URL('../data/rezepte.json', import.meta.url)));
+globalThis.fetch = async () => ({ ok: true, json: async () => library });
+await R.loadLibrary();
+test('Bibliothek: alle Zutaten bekannt, Portionen plausibel', () => {
+  assert.equal(new Set(library.rezepte.map(r => r.id)).size, library.rezepte.length);
+  for (const r of R.all()) {
+    const p = R.perPortion(r), f = R.asFood(r);
+    assert.ok(p.kcal >= 100 && p.kcal <= 900, `${r.name}: ${p.kcal} kcal`);
+    assert.ok(r.steps.length && r.minutes > 0 && r.meals.length, r.name); assert.ok(N.known(f.n.kcal) && N.known(f.n.p), r.name);
+    assert.ok(Math.abs(f.n.kcal * f.portions[0].g / 100 - p.kcal) < 5, r.name);
+    assert.ok(N.score(r.items, rest).points >= 7, `${r.name}: ${N.score(r.items, rest).points}`);
+  }
+});
+test('Vegetarisch stimmt mit den Zutaten überein', () => {
+  for (const r of R.all()) assert.equal(r.veg, !r.items.some(i => /^bls:[TUVW]/.test(i.foodId)), r.name);
+});
+test('Zutaten aus Text', () => {
+  const g = (line, name, grams) => { const [x] = R.parseText(line); assert.match(x.food?.name || '', name, line); assert.equal(x.g, grams, line); };
+  g('500 g Magerquark', /Magerquark/, 500); g('1,5 kg Kartoffeln', /Kartoffeln, roh/, 1500); g('2 EL Olivenöl', /Olivenöl/, 20); g('3 Eier', /^Ei, roh/, 159);
+  g('2 Zwiebeln, gewürfelt', /Zwiebel/, 160); g('½ Gurke', /Gurke/, 100); g('1 Dose Kidneybohnen (abgetropft)', /Kidneybohnen, Dose/, 250); g('2-3 Karotten', /Karotte/, 200);
+  g('250ml Milch', /Milch/, 250); g('1 1/2 TL Honig', /Honig/, 12); g('- 200 g frischer Spinat', /Spinat/, 200); g('300 g Hähnchenbrust', /Hähnchenbrust, roh/, 300); g('2 Dosen gehackte Tomaten', /Dosentomaten/, 800); g('2 Tomaten', /^Tomate$/, 160); g('2 Knoblauchzehen', /Knoblauch/, 6);
+  assert.equal(R.parseText('Salz und Pfeffer')[0].why, 'ohne Menge'); assert.equal(R.parseText('3 Xyzzy')[0].why, 'nicht gefunden'); assert.equal(R.parseText('\n\n').length, 0);
+});
+test('Unbekannte Werte im Rezept bleiben unbekannt', () => {
+  const f = R.asFood({ id: 'rec:x', name: 'X', portions: 2, items: [{ name: 'a', g: 100, n: { kcal: 100, p: 5, C: 10 } }, { name: 'b', g: 100, n: { kcal: 100, p: null, C: null } }] });
+  assert.equal(f.n.kcal, 100); assert.equal(f.n.p, null); assert.equal(f.n.C, null); assert.equal(f.portions[0].g, 100);
+});
+test('Einkaufsliste zählt zusammen', () => {
+  const list = R.shopping([{ recipe: 'lib:chili-con-carne', portions: 2 }, { recipe: 'lib:shakshuka', portions: 2 }]), tomato = list.find(x => x.name === 'Dosentomaten');
+  assert.equal(tomato.g, 800); assert.equal(tomato.pieces, '2 Dosen'); assert.equal(tomato.recipes.length, 2);
+});
+test('Rezept-Datei: Export, Import, Fehler', () => {
+  const out = R.readFile(JSON.stringify(R.exportFile(R.all().slice(0, 2))));
+  assert.equal(out.length, 2); assert.ok(out[0].id.startsWith('rec:')); assert.equal(Math.round(R.perPortion(out[0]).kcal), Math.round(R.perPortion(R.all()[0]).kcal));
+  assert.throws(() => R.readFile('{"app":"eat"}'), /keine Rezept-Datei/); assert.throws(() => R.readFile('{"app":"eat-rezepte","rezepte":[{"name":"X","portions":0,"items":[]}]}'), /unvollständig: X/);
+  assert.throws(() => R.readFile('{"app":"eat-rezepte","rezepte":[{"name":"X","portions":1,"items":[["Z999",5]]}]}'), /unbekannt/);
 });

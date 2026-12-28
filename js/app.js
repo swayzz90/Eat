@@ -5,22 +5,24 @@ import {
 } from './nutri.js';
 import { data, open, put, del, set, newId, dayInfo, setDay, entriesOf, goalOf, exportAll, readBackup, importAll } from './store.js';
 import * as F from './foods.js';
+import * as R from './recipes.js';
 import { startCamera, readPhoto, validEan } from './scan.js';
 import { h, icon, nf, gf, kg, parse, ring, meter, toast, ask } from './ui.js';
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const MEAL_ICONS = ['cup', 'fork', 'bowl', 'apple'];
+const PER_FILTER = [['all', 'Alle'], ['fits', 'Passt heute'], ['protein', 'Viel Protein'], ['light', 'Unter 500 kcal'], ['quick', 'Bis 20 Min.'], ['veg', 'Vegetarisch'], ['fav', 'Favoriten'], ['own', 'Eigene']];
 const TO_MEAL = ['Zum Frühstück', 'Zum Mittagessen', 'Zum Abendessen', 'Zu den Snacks'];
 const COLORS = ['Orange', 'Blau', 'Grün', 'Violett', 'Rot'];
 const STYLES = [['A', 'Dunkel'], ['B', 'Glas dunkel'], ['C', 'Weiß'], ['D', 'Glas hell']];
 
 // Ansichten: unten die Reiter, darüber ein Stapel aus Unterseiten
 const today = () => dayKey(new Date());
-const S = { tab: 'heute', day: today(), stack: [], range: 7, goalTab: 'rest', lastToday: today() };
+const S = { tab: 'heute', day: today(), stack: [], range: 7, goalTab: 'rest', recTab: 'list', recQ: '', recF: 'all', planWeek: null, lastToday: today() };
 const top = () => S.stack.at(-1);
-const nameOf = v => (v ? v.back : { heute: dayTitle(S.day), vorlagen: 'Vorlagen', verlauf: 'Verlauf', ziele: 'Ziele' }[S.tab]);
+const nameOf = v => (v ? v.back : { heute: dayTitle(S.day), rezepte: 'Rezepte', verlauf: 'Verlauf', ziele: 'Ziele' }[S.tab]);
 
 function push(view) {
   $('#toast').classList.remove('on');
@@ -72,7 +74,7 @@ function heute() {
   </section>
   <section class="card flat" aria-label="Mahlzeiten">${MEALS.map((name, m) => {
     const items = entries.filter(e => e.meal === m), k = total(items).sum.kcal, s = score(items, goal);
-    return h`<div class="row tall"><button class="main" data-do="meal" data-meal="${m}">${ring(budgets[m] ? k / budgets[m] : 0, 46, 4, icon(MEAL_ICONS[m]))}<span class="txt"><span class="name">${name}</span><span class="s14 muted">${nf(k)} von ${nf(budgets[m])} kcal${s && ` · ${s.points} ${s.points === 1 ? 'Punkt' : 'Punkte'}`}</span></span></button><button class="add" data-do="add" data-meal="${m}" aria-label="${name} eintragen">${icon('plus')}</button></div>`;
+    return h`<div class="row tall"><button class="main" data-do="meal" data-meal="${m}">${ring(budgets[m] ? k / budgets[m] : 0, 46, 4, icon(MEAL_ICONS[m]))}<span class="txt"><span class="name">${name}</span><span class="s14 muted">${nf(k)} von ${nf(budgets[m])} kcal${s && ` · ${s.points} ${s.points === 1 ? 'Punkt' : 'Punkte'}`}</span>${openPlans(S.day, m).map(p => h`<span class="s14 plan">Geplant: ${p.name}</span>`)}</span></button><button class="add" data-do="add" data-meal="${m}" aria-label="${name} eintragen">${icon('plus')}</button></div>`;
   })}</section>
   <section class="card flat" aria-label="Wasser und Gewicht">
     <div class="row">${ring(water / set_.water, 46, 4, icon('drop'))}<span class="txt"><span class="name">Wasser</span><span class="s14 muted">${nf(water / 1000, 2)} von ${nf(set_.water / 1000, 2)} l</span></span><button class="add" data-do="water" data-ml="-250" aria-label="250 ml weniger" ${!water && 'disabled'}>${icon('minus')}</button><button class="add" data-do="water" data-ml="250" aria-label="250 ml Wasser eintragen">${icon('plus')}</button></div>
@@ -131,7 +133,8 @@ function restHint(goal) {
 function meal(v) {
   const items = mealItems(S.day, v.meal), t = total(items), goal = goalOf(S.day), before = addDays(S.day, -1), prev = mealItems(before, v.meal);
   return h`${backBar()}<div class="title"><h1>${MEALS[v.meal]}</h1><span class="sub-t">${dayTitle(S.day)}${items.length > 0 && `, ${nf(t.sum.kcal)} kcal`}</span></div>
-  <div class="stack">${items.length ? h`
+  <div class="stack">${openPlans(S.day, v.meal).map(p => h`<section class="card between"><button class="txt" data-do="recipe" data-id="${p.recipe}"><span class="s14 muted">Geplant</span><br><b>${p.name}</b></button><button class="chip" data-do="eat-plan" data-id="${p.id}">Eintragen</button></section>`)}
+  ${items.length ? h`
     ${scoreCard(score(items, goal))}${restHint(goal)}
     <section class="card flat">${items.map(e => h`<div class="row"><button class="main" data-do="edit" data-id="${e.id}"><span class="txt"><span class="name">${e.name}</span><span class="s14 muted">${e.quick ? 'Schnelleintrag' : `${nf(e.g, 1)} ${e.unit || 'g'}`}${known(e.n.p) && ` · ${gf(e.n.p * e.g / 100)} g Protein`}</span></span><span class="val">${nf(e.n.kcal * e.g / 100)} kcal</span></button></div>`)}</section>
     <section class="card">${nutrients(t.sum, t.miss, t.count)}</section>
@@ -150,7 +153,7 @@ function add(v) {
 }
 const foodRow = f => {
   const s = foodScore(f, goalOf(S.day));
-  return h`<div class="row"><button class="main" data-do="food" data-id="${f.id}"><span class="txt"><span class="name">${f.name}</span><span class="s14 muted">${f.brand && `${f.brand} · `}${known(f.n.kcal) ? `${nf(f.n.kcal)} kcal pro 100 ${f.unit || 'g'}` : 'Kalorien fehlen'}</span></span></button>${points(s)}<button class="add" data-do="quick-add" data-id="${f.id}" aria-label="${f.name}, ${nf(startAmount(f), 1)} ${f.unit || 'g'} eintragen">${icon('plus')}</button></div>`;
+  return h`<div class="row"><button class="main" data-do="food" data-id="${f.id}"><span class="txt"><span class="name">${f.name}</span><span class="s14 muted">${f.brand && `${f.brand} · `}${!known(f.n.kcal) ? 'Kalorien fehlen' : f.src === 'rec' ? `Rezept · ${nf(f.n.kcal * f.portions[0].g / 100)} kcal pro Portion` : `${nf(f.n.kcal)} kcal pro 100 ${f.unit || 'g'}`}</span></span></button>${points(s)}<button class="add" data-do="quick-add" data-id="${f.id}" aria-label="${f.name}, ${nf(startAmount(f), 1)} ${f.unit || 'g'} eintragen">${icon('plus')}</button></div>`;
 };
 // Treffer merken, damit ein Tipp auf die Zeile das passende Lebensmittel findet
 const shown = new Map();
@@ -159,19 +162,21 @@ const findFood = id => data.foods.get(id) || shown.get(id);
 
 function results(v) {
   if (v.q.trim()) {
-    const local = F.searchLocal(v.q, 12);
-    return h`<div class="stack">${local.length > 0 ? rows(local) : h`<p class="empty">Nichts in der App gefunden.</p>`}
+    const local = F.searchLocal(v.q, 12), rec = v.pick ? [] : R.all().filter(r => F.matches(v.q, r.name)).slice(0, 4).map(R.asFood);
+    return h`<div class="stack">${local.length > 0 ? rows(local) : !rec.length && h`<p class="empty">Nichts in der App gefunden.</p>`}
+    ${rec.length > 0 && h`<p class="lab">Rezepte</p>${rows(rec)}`}
     ${v.online ? h`<p class="lab">Produkte aus Open Food Facts</p>${v.online.length ? rows(v.online.filter(f => !local.some(l => l.id === f.id))) : h`<p class="empty">Auch dort nichts gefunden.</p>`}`
       : h`<button class="btn soft" data-do="online" ${v.busy && 'disabled'}>${v.busy ? 'Suche läuft …' : 'Markenprodukte online suchen'}</button>`}
     ${v.error && h`<p class="note" role="alert">${v.error}</p>`}
     <button class="btn soft" data-do="own">„${v.q.trim()}“ selbst anlegen</button></div>`;
   }
-  const lists = { recent: F.recent, fav: F.favorites, back: F.bakery, own: F.own };
+  const plain = list => (v.pick ? list().filter(f => f.src !== 'rec') : list());
+  const lists = { recent: () => plain(F.recent), fav: () => plain(F.favorites), back: F.bakery, own: F.own };
   const empty = { recent: 'Hier erscheint, was du zuletzt gegessen hast.', fav: 'Tippe bei einem Lebensmittel auf den Stern, dann steht es hier.', own: 'Noch keine eigenen Produkte.', back: 'Die Liste lädt noch.' };
   const list = lists[v.list]?.();
-  return h`<div class="tabs" role="group" aria-label="Listen">${LISTS.map(([k, n]) => h`<button class="chip ${v.list === k && 'on'}" data-do="list" data-list="${k}" aria-pressed="${String(v.list === k)}">${n}</button>`)}</div>
+  return h`<div class="tabs" role="group" aria-label="Listen">${LISTS.filter(([k]) => !v.pick || (k !== 'templates' && k !== 'nutrients')).map(([k, n]) => h`<button class="chip ${v.list === k && 'on'}" data-do="list" data-list="${k}" aria-pressed="${String(v.list === k)}">${n}</button>`)}</div>
   <div class="stack">${list ? (list.length ? rows(list) : h`<p class="empty">${empty[v.list]}</p>`) : v.list === 'templates' ? templateRows() : nutrientRows()}
-  <div class="grid2"><button class="btn soft" data-do="quick">Schnelleintrag</button><button class="btn soft" data-do="own">Eigenes Produkt</button></div></div>`;
+  <div class="grid2">${!v.pick && h`<button class="btn soft" data-do="quick">Schnelleintrag</button>`}<button class="btn soft" data-do="own">Eigenes Produkt</button></div></div>`;
 }
 const nutrientRows = () => h`<p class="note">Wovon brauchst du mehr? Tippe auf einen Nährstoff.</p><section class="card flat">${NUTRIENTS.map(([k, n]) => h`<button class="row link" data-do="nutrient" data-k="${k}"><span class="txt name">${n}</span>${icon('right')}</button>`)}</section>`;
 const redraw = v => { const el = $('#results'); if (el) el.innerHTML = results(v); };
@@ -181,7 +186,7 @@ const startAmount = f => f.lastG || f.portions?.[0]?.g || 100;
 // ---------- Lebensmittel ----------
 function openFood(food, meal_, extra = {}) {
   const g = extra.entry ? extra.entry.g : startAmount(food);
-  push({ type: 'food', back: 'Zurück', food, meal: meal_, g, step: stepFor(food, g), ...extra });
+  push({ type: 'food', back: 'Zurück', pick: top()?.pick, food, meal: meal_, g, step: stepFor(food, g), ...extra });
 }
 // Plus und Minus zählen in Portionen, wenn die Menge ein Vielfaches davon ist, sonst in 10er-Schritten
 const stepFor = (f, g) => (f.portions || []).find(p => p.g && Math.abs(g / p.g - Math.round(g / p.g)) < 1e-6 && g / p.g <= 10)?.g || 10;
@@ -197,13 +202,12 @@ function food(v) {
     <div id="nut">${foodNut(v)}</div>
   </section>
   <section class="card" style="padding-top:8px;padding-bottom:8px"><details><summary>Vitamine und Mineralstoffe${icon('right')}</summary><div id="mic">${foodMic(v)}</div></details></section>
-  <p class="lab">Zu welcher Mahlzeit?</p>
-  ${mealSeg(v.meal)}
-  <p class="note">${{ bls: h`Quelle: Bundeslebensmittelschlüssel 4.0${f.full !== f.name && ` („${f.full}“)`}`, off: 'Quelle: Open Food Facts, von Nutzern gepflegt', own: 'Von dir angelegt' }[f.src]}${f.portions?.length > 0 && f.src === 'bls' && '. Portionen sind Richtwerte.'}</p>
-  <button class="btn soft" data-do="fix">${f.src === 'own' ? 'Bearbeiten' : 'Werte korrigieren'}</button>
+  ${!v.pick && h`<p class="lab">Zu welcher Mahlzeit?</p>${mealSeg(v.meal)}`}
+  <p class="note">${{ rec: 'Berechnet aus den Zutaten des Rezepts', bls: h`Quelle: Bundeslebensmittelschlüssel 4.0${f.full !== f.name && ` („${f.full}“)`}`, off: 'Quelle: Open Food Facts, von Nutzern gepflegt', own: 'Von dir angelegt' }[f.src]}${f.portions?.length > 0 && f.src === 'bls' && '. Portionen sind Richtwerte.'}</p>
+  ${f.src === 'rec' ? R.byId(f.id) && h`<button class="btn soft" data-do="recipe" data-id="${f.id}">Rezept ansehen</button>` : h`<button class="btn soft" data-do="fix">${f.src === 'own' ? 'Bearbeiten' : 'Werte korrigieren'}</button>`}
   </div><div class="cta">${v.entry && h`<button class="btn danger" data-do="remove" aria-label="Eintrag löschen">${icon('trash')}</button>`}<button class="btn" id="save" data-do="save" ${!ready && 'disabled'}>${saveLabel(v)}</button></div>`;
 }
-const saveLabel = v => (!known(v.food.n.kcal) ? 'Erst Kalorien ergänzen' : v.entry ? 'Speichern' : `${TO_MEAL[v.meal]} hinzufügen`);
+const saveLabel = v => (!known(v.food.n.kcal) ? 'Erst Kalorien ergänzen' : v.pick ? 'Zum Rezept hinzufügen' : v.entry ? 'Speichern' : `${TO_MEAL[v.meal]} hinzufügen`);
 const mealSeg = m => h`<div class="seg" role="group" aria-label="Mahlzeit">${MEALS_SHORT.map((n, i) => h`<button class="${i === m && 'on'}" data-do="set-meal" data-meal="${i}" aria-pressed="${String(i === m)}">${n}</button>`)}</div>`;
 const portionChips = v => h`${(v.food.portions || []).map(p => h`<button class="chip ${v.g === p.g && 'on'}" data-do="portion" data-g="${p.g}">${p.n} (${nf(p.g, 1)} ${v.food.unit || 'g'})</button>`)}<button class="chip ${v.g === 100 && 'on'}" data-do="portion" data-g="100">100 ${v.food.unit || 'g'}</button>`;
 const foodNut = v => { const t = total([{ n: v.food.n, g: v.g || 0 }]); return nutrients(t.sum, t.miss, 1); };
@@ -222,7 +226,7 @@ function amountChanged(v, typing) {
 async function addEntry(f, g, meal_, day = S.day) {
   const e = { id: newId(), day, meal: meal_, foodId: f.id, name: f.name, ...(f.unit === 'ml' ? { unit: 'ml' } : {}), g, n: { ...f.n }, t: Date.now() };
   await put('entries', e);
-  await F.remember(data.foods.get(f.id) || f, g);
+  await F.remember(f.src === 'rec' ? f : data.foods.get(f.id) || f, g);
   return e;
 }
 
@@ -267,7 +271,7 @@ async function saveOwn(form, v) {
   await put('foods', f);
   const below = S.stack.at(-2);
   S.stack.pop();
-  if (below?.type === 'food') { below.food = f; render(); scrollTo(0, 0); } else openFood(f, v.meal);
+  if (below?.type === 'food') { below.food = f; render(); scrollTo(0, 0); } else openFood(f, v.meal, { pick: v.pick });
   toast('Gespeichert');
 }
 
@@ -299,7 +303,7 @@ function templateRows() {
   if (!list.length) return h`<p class="empty">Noch keine Vorlagen. Öffne eine Mahlzeit und tippe auf „Als Vorlage speichern“.</p>`;
   return h`<section class="card flat">${list.map(t => { const s = total(t.items).sum; return h`<div class="row"><button class="main" data-do="template" data-id="${t.id}"><span class="txt"><span class="name">${t.name}</span><span class="s14 muted">${nf(s.kcal)} kcal · ${nf(s.p)} g Protein</span></span></button>${points(score(t.items, goalOf(S.day)))}<button class="add" data-do="use-template" data-id="${t.id}" aria-label="${t.name} eintragen">${icon('plus')}</button></div>`; })}</section>`;
 }
-const vorlagen = () => h`<header class="head"><h1>Vorlagen</h1></header><div class="stack"><p class="note">Mahlzeiten, die du öfter isst, mit einem Tipp eintragen.</p>${templateRows()}</div>`;
+const vorlagen = () => h`<div class="stack"><p class="note">Mahlzeiten, die du öfter isst, mit einem Tipp eintragen.</p>${templateRows()}</div>`;
 function template(v) {
   const t = data.templates.get(v.id), s = total(t.items);
   return h`${backBar()}<div class="title"><h1>${t.name}</h1><span class="sub-t">${nf(s.sum.kcal)} kcal</span></div><div class="stack">${scoreCard(score(t.items, goalOf(S.day)))}
@@ -316,6 +320,120 @@ async function addCopies(items, day, meal_, text) {
   render();
   toast(text, 'Rückgängig', async () => { await del('entries', ...list.map(e => e.id)); render(); });
 }
+
+// ---------- Rezepte ----------
+const openPlans = (day, meal_) => [...data.plan.values()].filter(p => p.day === day && p.meal === meal_ && !entriesOf(day).some(e => e.foodId === p.recipe));
+function rezepte() {
+  return h`<header class="head"><h1>Rezepte</h1>${S.recTab === 'list' && h`<button class="chip" data-do="recipe-new">${icon('plus')}Neu</button>`}</header>
+  <div class="seg" role="group" aria-label="Bereich" style="margin-bottom:12px">${[['list', 'Rezepte'], ['plan', 'Woche'], ['templates', 'Vorlagen']].map(([k, n]) => h`<button class="${S.recTab === k && 'on'}" data-do="rec-tab" data-k="${k}" aria-pressed="${String(S.recTab === k)}">${n}</button>`)}</div>
+  ${S.recTab === 'list' ? recipeSearch(S) : S.recTab === 'plan' ? planWeek() : vorlagen()}`;
+}
+const recipeSearch = v => h`<div class="search"><label>${icon('search')}<input type="search" value="${v.recQ}" data-in="rec-q" placeholder="Rezept oder Zutat suchen" aria-label="Rezept oder Zutat suchen" autocomplete="off" autocorrect="off" enterkeyhint="search"></label></div>
+  <div class="tabs" role="group" aria-label="Filter">${PER_FILTER.map(([k, n]) => h`<button class="chip ${v.recF === k && 'on'}" data-do="rec-filter" data-k="${k}" aria-pressed="${String(v.recF === k)}">${n}</button>`)}</div><div id="recipes">${recipeRows(v)}</div>`;
+function recipeRows(v) {
+  const goal = goalOf(today()), eaten = total(entriesOf(today())).sum.kcal, left = goal.kcal - eaten;
+  const test = {
+    all: () => true, fits: (r, p) => p.kcal <= left, protein: (r, p) => p.p >= 30, light: (r, p) => p.kcal < 500, quick: r => r.minutes && r.minutes <= 20,
+    veg: r => r.veg, fav: r => R.isFav(r.id), own: R.isOwn,
+  }[v.recF];
+  const list = R.all().map(r => ({ r, p: R.perPortion(r), s: score(r.items, goal) })).filter(x => test(x.r, x.p) && (!v.recQ.trim() || F.matches(v.recQ, `${x.r.name} ${x.r.items.map(i => i.name).join(' ')}`)))
+    .sort((a, b) => R.isOwn(b.r) - R.isOwn(a.r) || (b.s?.points || 0) - (a.s?.points || 0) || a.r.name.localeCompare(b.r.name, 'de'));
+  const empty = { own: 'Noch keine eigenen Rezepte. Tippe oben auf „Neu“.', fav: 'Tippe bei einem Rezept auf den Stern, dann steht es hier.', fits: `Heute sind noch ${nf(Math.max(0, left))} kcal übrig. Dafür habe ich kein Rezept gefunden.` };
+  return h`<div class="stack">${v.recF === 'fits' && list.length > 0 && h`<p class="note">Heute sind noch ${nf(left)} kcal übrig.</p>`}
+  ${list.length ? h`<section class="card flat">${list.map(({ r, p, s }) => h`<button class="row link" data-do="recipe" data-id="${r.id}"><span class="txt"><span class="name">${r.name}</span><span class="s14 muted">${nf(p.kcal)} kcal · ${nf(p.p)} g Protein${r.minutes && ` · ${r.minutes} Min.`}</span></span>${points(s)}</button>`)}</section>`
+    : h`<p class="empty">${(!v.recQ.trim() && empty[v.recF]) || (R.all().length ? 'Kein Rezept gefunden.' : 'Die Rezepte laden noch.')}</p>`}
+  ${v.recF === 'own' && h`<label class="btn soft" style="position:relative">Rezept-Datei einspielen<input type="file" accept="application/json,.json" data-in="recipe-file" style="position:absolute;inset:0;opacity:0;width:100%;height:100%" aria-label="Rezept-Datei wählen"></label>`}</div>`;
+}
+
+const servings = x => `${nf(x, 1)} ${x === 1 ? 'Portion' : 'Portionen'}`;
+function recipe(v) {
+  const r = R.byId(v.id), goal = goalOf(S.day), p = R.perPortion(r), t = total(r.items), one = r.portions, k = v.cook / r.portions, fav = R.isFav(r.id);
+  return h`${backBar(h`<button class="pill round ${fav && 'on'}" data-do="rec-fav" aria-pressed="${String(fav)}" aria-label="Favorit">${icon('star')}</button>`)}
+  <div class="title"><h1>${r.name}</h1><span class="sub-t">${nf(p.kcal)} kcal pro Portion${r.minutes && ` · ${r.minutes} Minuten`}${r.veg && ' · vegetarisch'}</span></div><div class="stack">
+  ${scoreCard(score(r.items, goal))}
+  <section class="card"><div class="between"><h2>Zutaten</h2><div class="stepper"><button class="add" data-do="cook" data-n="-1" aria-label="Eine Portion weniger" ${v.cook <= 1 && 'disabled'}>${icon('minus')}</button><b>${servings(v.cook)}</b><button class="add" data-do="cook" data-n="1" aria-label="Eine Portion mehr">${icon('plus')}</button></div></div>
+  <dl style="margin-top:10px">${r.items.map(i => h`<div class="nut"><dt>${i.name}</dt><dd>${amountText(i.g * k, i.unit)}</dd></div>`)}</dl></section>
+  ${r.steps.length > 0 && h`<section class="card"><h2>Zubereitung</h2><ol class="steps">${r.steps.map(x => h`<li>${x}</li>`)}</ol></section>`}
+  <section class="card"><h2 style="margin-bottom:6px">Pro Portion</h2>${nutrients(Object.fromEntries(KEYS.map(x => [x, t.sum[x] / one])), t.miss, t.count)}</section>
+  <section class="card" style="padding-top:8px;padding-bottom:8px"><details><summary>Vitamine und Mineralstoffe${icon('right')}</summary>${micros(Object.fromEntries(KEYS.map(x => [x, t.sum[x] / one])), t.miss, t.count)}</details></section>
+  <p class="note">Salz und Gewürze sind nur mitgerechnet, wenn sie in der Zutatenliste stehen.${r.source && ` Quelle: ${r.source}`}</p>
+  <div class="grid2"><button class="btn soft" data-do="plan-recipe">Einplanen</button><button class="btn soft" data-do="recipe-edit">${R.isOwn(r) ? 'Bearbeiten' : 'Anpassen'}</button></div>
+  ${R.isOwn(r) && h`<div class="grid2"><button class="btn soft" data-do="recipe-share">Als Datei teilen</button><button class="btn danger" data-do="recipe-delete">Löschen</button></div>`}</div>
+  <div class="cta"><button class="btn" data-do="eat-recipe">Essen eintragen</button></div>`;
+}
+const amountText = (g, unit = 'g') => (g >= 1000 ? `${nf(g / 1000, 2)} ${unit === 'ml' ? 'l' : 'kg'}` : `${nf(g, g < 10 ? 1 : 0)} ${unit}`);
+
+// Rezept bearbeiten. Alle Eingaben landen sofort im Entwurf v.r, damit beim Zutaten-Suchen nichts verloren geht.
+function recipeForm(v) {
+  const r = v.r, val = x => (known(x) ? nf(x, 1).replace('.', '') : '');
+  return h`${backBar()}<div class="title"><h1>${r.id ? 'Rezept ändern' : 'Neues Rezept'}</h1></div><form class="form" data-form="recipe" novalidate>
+  <section class="card form"><label class="field">Name<input data-in="draft" name="name" value="${r.name}" maxlength="80" autocomplete="off"></label><div class="grid2"><label class="field">Portionen<input data-in="draft" name="portions" inputmode="decimal" value="${val(r.portions)}" maxlength="4" autocomplete="off"></label><label class="field">Minuten (freiwillig)<input data-in="draft" name="minutes" inputmode="numeric" value="${val(r.minutes)}" maxlength="4" autocomplete="off"></label></div></section>
+  <section class="card form"><h2>Zutaten</h2>${r.items.length ? h`<div>${r.items.map((i, k) => h`<div class="row ing"><span class="txt name">${i.name}</span><label><input data-in="draft-g" data-i="${k}" inputmode="decimal" value="${val(i.g)}" maxlength="6" aria-label="Menge ${i.name}" autocomplete="off">${i.unit || 'g'}</label><button class="add" type="button" data-do="draft-del" data-i="${k}" aria-label="${i.name} entfernen">${icon('close')}</button></div>`)}</div>` : h`<p class="muted s15">Such Zutaten einzeln oder füge eine ganze Liste ein, zum Beispiel von einer Webseite.</p>`}
+  <div class="grid2"><button class="btn soft" type="button" data-do="draft-add">Zutat suchen</button><button class="btn soft" type="button" data-do="draft-paste">Liste einfügen</button></div></section>
+  <div id="draft-sum">${draftSum(r)}</div>
+  <section class="card form"><label class="field">Zubereitung, ein Schritt pro Zeile<textarea data-in="draft" name="steps" rows="6">${v.steps}</textarea></label><label class="field">Quelle (freiwillig)<input data-in="draft" name="source" value="${r.source}" maxlength="120" autocomplete="off" placeholder="Buch oder Webseite"></label><label class="field">Gewicht fertig gekocht in g (freiwillig)<input data-in="draft" name="weight" inputmode="decimal" value="${val(r.weight)}" maxlength="6" autocomplete="off"></label></section>
+  <p class="note" id="form-error" role="alert"></p><div class="cta"><button class="btn" type="submit">Speichern</button></div></form>`;
+}
+function draftSum(r) {
+  if (!r.items.length || !(r.portions > 0)) return '';
+  const p = R.perPortion(r), s = score(r.items, goalOf(S.day));
+  return h`<section class="card between"><span><b>${nf(p.kcal)} kcal</b><br><span class="s14 muted">pro Portion, ${nf(p.p)} g Protein, ${nf(p.c)} g Kohlenh., ${nf(p.f)} g Fett</span></span>${points(s)}</section>`;
+}
+const draftOf = r => (r ? { id: R.isOwn(r) ? r.id : undefined, name: r.name, portions: r.portions, minutes: r.minutes, meals: r.meals, items: r.items.map(i => ({ ...i })), source: r.source, weight: r.weight }
+  : { name: '', portions: 2, minutes: null, meals: [], items: [], source: '' });
+const editRecipe = r => push({ type: 'recipeForm', back: 'Rezept', r: draftOf(r), steps: (r?.steps || []).join('\n') });
+async function saveRecipe(v) {
+  const r = v.r, fail = t => { $('#form-error').textContent = t; };
+  if (!r.name.trim()) return fail('Bitte gib einen Namen ein.');
+  if (!(r.portions > 0 && r.portions <= 100)) return fail('Bitte gib an, für wie viele Portionen das Rezept ist.');
+  if (!r.items.length) return fail('Bitte füge mindestens eine Zutat hinzu.');
+  if (r.items.some(i => !(i.g > 0))) return fail('Bei einer Zutat fehlt die Menge.');
+  const veg = r.items.every(i => /^bls:/.test(i.foodId || '') && !/^bls:[TUVWXY]/.test(i.foodId));
+  const saved = await R.save({ ...r, name: r.name.trim(), veg, minutes: r.minutes || null, weight: r.weight || undefined, source: (r.source || '').trim(), steps: v.steps.split('\n').map(x => x.trim()).filter(Boolean) });
+  S.stack.pop();
+  if (top()?.type === 'recipe') Object.assign(top(), { id: saved.id, cook: saved.portions, back: 'Rezept' }); else S.stack.push({ type: 'recipe', back: 'Rezept', id: saved.id, cook: saved.portions });
+  render();
+  scrollTo(0, 0);
+  toast('Rezept gespeichert');
+}
+
+function paste(v) {
+  return h`${backBar()}<div class="title"><h1>Liste einfügen</h1><span class="sub-t">Eine Zutat pro Zeile, mit Menge</span></div><div class="stack">
+  <section class="card form"><label class="field">Zutaten<textarea data-in="paste" rows="8" placeholder="500 g Magerquark&#10;2 EL Olivenöl&#10;1 rote Paprika">${v.text}</textarea></label></section><div id="found">${pasted(v)}</div></div>
+  <div class="cta"><button class="btn" id="take" data-do="paste-take" ${!v.found.some(x => x.food) && 'disabled'}>Übernehmen</button></div>`;
+}
+const pasted = v => (v.found.length ? h`<section class="card flat">${v.found.map(x => h`<div class="row"><span class="txt"><span class="name">${x.food ? x.food.name : x.line}</span><span class="s14 muted">${x.food ? x.line : `wird übersprungen, ${x.why}`}</span></span>${x.food && h`<span class="val">${amountText(x.g, x.food.unit)}</span>`}</div>`)}</section><p class="note">Bitte prüfe die Zuordnung. Mengen wie „1 Stück“ sind Richtwerte, du kannst sie danach ändern.</p>` : '');
+
+// ---------- Wochenplan ----------
+const weekStart = () => S.planWeek || weekOf(today())[0];
+const plansOf = day => [...data.plan.values()].filter(p => p.day === day).sort((a, b) => a.meal - b.meal);
+const shopPlans = () => weekOf(weekStart()).filter(d => d >= today()).flatMap(plansOf).filter(p => !entriesOf(p.day).some(e => e.foodId === p.recipe));
+function planWeek() {
+  const days = weekOf(weekStart()), first = weekOf(today())[0];
+  return h`<div class="between" style="margin-bottom:12px"><button class="add" data-do="plan-move" data-n="-7" aria-label="Woche davor" ${days[0] <= first && 'disabled'}>${icon('back')}</button><b>${xLabel(days[0])} bis ${xLabel(days[6])}</b><button class="add" data-do="plan-move" data-n="7" aria-label="Woche danach">${icon('right')}</button></div>
+  <div class="stack"><button class="btn soft" data-do="shop" ${!shopPlans().length && 'disabled'}>Einkaufsliste</button>
+  ${days.filter(d => d >= today()).map(d => {
+    const list = plansOf(d), kcal = list.reduce((a, p) => a + (R.byId(p.recipe) ? R.perPortion(R.byId(p.recipe)).kcal * p.portions : 0), 0);
+    return h`<section class="card flat"><div class="row"><span class="txt"><span class="name">${dayDate(d).toLocaleDateString('de-DE', { weekday: 'long' })}</span><span class="s14 muted">${dayShort(d)}${kcal > 0 && ` · ${nf(kcal)} von ${nf(goalOf(d).kcal)} kcal geplant`}</span></span><button class="add" data-do="plan-add" data-day="${d}" aria-label="${dayDate(d).toLocaleDateString('de-DE', { weekday: 'long' })}: Rezept einplanen">${icon('plus')}</button></div>
+    ${list.map(p => h`<div class="row"><button class="main" data-do="recipe" data-id="${p.recipe}"><span class="txt"><span class="s14 muted">${MEALS[p.meal]}, ${servings(p.portions)}</span><span class="name">${p.name}</span></span></button><button class="add" data-do="plan-del" data-id="${p.id}" aria-label="${p.name} aus dem Plan nehmen">${icon('close')}</button></div>`)}</section>`;
+  })}</div>`;
+}
+const planPick = v => h`${backBar()}<div class="title"><h1>Rezept wählen</h1><span class="sub-t">Für ${dayDate(v.day).toLocaleDateString('de-DE', { weekday: 'long' })}, ${dayShort(v.day)}</span></div>${recipeSearch(v)}`;
+function schedule(v) {
+  const r = R.byId(v.id), days = Array.from({ length: 14 }, (_, i) => addDays(today(), i));
+  return h`${backBar()}<div class="title"><h1>Einplanen</h1><span class="sub-t">${r.name}</span></div><div class="stack">
+  <p class="lab">Tag</p><div class="tabs" role="group" aria-label="Tag" style="margin-bottom:0">${days.map((d, i) => h`<button class="chip ${v.day === d && 'on'}" data-do="sched" data-k="day" data-v="${d}" aria-pressed="${String(v.day === d)}">${i === 0 ? 'Heute' : i === 1 ? 'Morgen' : dayDate(d).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' })}</button>`)}</div>
+  <p class="lab">Mahlzeit</p>${mealSeg(v.meal)}
+  <section class="card between"><span>Für dich</span><div class="stepper"><button class="add" data-do="sched" data-k="portions" data-v="-0.5" aria-label="Weniger" ${v.portions <= .5 && 'disabled'}>${icon('minus')}</button><b>${servings(v.portions)}</b><button class="add" data-do="sched" data-k="portions" data-v="0.5" aria-label="Mehr">${icon('plus')}</button></div></section>
+  <p class="note">Das sind ${nf(R.perPortion(r).kcal * v.portions)} kcal. Die Menge zählt auch für die Einkaufsliste.</p></div><div class="cta"><button class="btn" data-do="plan-save">Einplanen</button></div>`;
+}
+function shop() {
+  const list = R.shopping(shopPlans()), done = shopDone();
+  return h`${backBar()}<div class="title"><h1>Einkaufsliste</h1><span class="sub-t">Für ${xLabel(weekOf(weekStart()).find(d => d >= today()))} bis ${xLabel(weekOf(weekStart())[6])}</span></div>
+  ${!list.length ? h`<p class="empty">Für diese Woche ist nichts mehr geplant.</p>` : h`<div class="stack"><section class="card flat">${[...list].sort((a, b) => done.includes(a.key) - done.includes(b.key)).map(i => { const on = done.includes(i.key); return h`<button class="row link ${on && 'done'}" data-do="shop-check" data-k="${i.key}" role="checkbox" aria-checked="${String(on)}"><span class="box">${on && icon('check')}</span><span class="txt"><span class="name">${i.name}</span><span class="s14 muted">${i.recipes.join(', ')}</span></span><span class="val">${amountText(i.g, i.unit)}${i.pieces && h`<br><span class="s14">etwa ${i.pieces}</span>`}</span></button>`; })}</section>
+  <button class="btn soft" data-do="shop-share">Liste teilen</button><p class="note">Schau vorher nach, was du noch zu Hause hast. Teilen geht zum Beispiel an Erinnerungen oder Notizen.</p></div>`}`;
+}
+const shopDone = () => (data.settings.shop?.week === weekStart() ? data.settings.shop.done : []);
 
 // ---------- Nährstoff ----------
 const PER = [['portion', 'pro Portion'], ['kcal', 'pro 100 kcal'], ['g', 'pro 100 g']];
@@ -517,7 +635,7 @@ async function foundEan(ean) {
     closeCam();
     if (f?.name) openFood(f, meal_);
     else {
-      push({ type: 'own', back: 'Produkt', meal: meal_, food: { ...(f || {}), src: undefined, ean, n: f?.n || {}, portions: f?.portions || [] } });
+      push({ type: 'own', back: 'Produkt', meal: meal_, pick: top()?.pick, food: { ...(f || {}), src: undefined, ean, n: f?.n || {}, portions: f?.portions || [] } });
       toast(f ? 'Das Produkt ist unvollständig. Bitte ergänze es.' : 'Noch nicht in der Datenbank. Leg es einmal an, dann kennt die App es.');
     }
   } catch (e) {
@@ -530,12 +648,12 @@ async function foundEan(ean) {
 }
 
 // ---------- Zeichnen ----------
-const TABS = { heute, vorlagen, verlauf, ziele }, VIEWS = { details, meal, add, food, own, quick, template, goals, profile, nutrient, week, shares };
+const TABS = { heute, rezepte, verlauf, ziele }, VIEWS = { details, meal, add, food, own, quick, template, goals, profile, nutrient, week, shares, recipe, recipeForm, paste, planPick, schedule, shop };
 function render() {
   const v = top();
-  app.className = v ? `sub${['meal', 'food', 'own', 'quick', 'template', 'goals', 'profile', 'shares'].includes(v.type) ? ' has-cta' : ''}` : '';
+  app.className = v ? `sub${['meal', 'food', 'own', 'quick', 'template', 'goals', 'profile', 'shares', 'recipe', 'recipeForm', 'paste', 'schedule'].includes(v.type) ? ' has-cta' : ''}` : '';
   app.innerHTML = v ? VIEWS[v.type](v) : TABS[S.tab]();
-  $('#nav').innerHTML = v ? '' : h`<nav class="nav" aria-label="Hauptmenü">${[['heute', 'home', 'Heute'], ['vorlagen', 'list', 'Vorlagen'], null, ['verlauf', 'chart', 'Verlauf'], ['ziele', 'goal', 'Ziele']].map(t => (t ? h`<button class="${S.tab === t[0] && 'on'}" data-do="tab" data-tab="${t[0]}" ${S.tab === t[0] && h`aria-current="page"`}>${icon(t[1])}${t[2]}</button>` : h`<button class="scan" data-do="scan" aria-label="Strichcode scannen">${icon('scan')}</button>`))}</nav>`;
+  $('#nav').innerHTML = v ? '' : h`<nav class="nav" aria-label="Hauptmenü">${[['heute', 'home', 'Heute'], ['rezepte', 'book', 'Rezepte'], null, ['verlauf', 'chart', 'Verlauf'], ['ziele', 'goal', 'Ziele']].map(t => (t ? h`<button class="${S.tab === t[0] && 'on'}" data-do="tab" data-tab="${t[0]}" ${S.tab === t[0] && h`aria-current="page"`}>${icon(t[1])}${t[2]}</button>` : h`<button class="scan" data-do="scan" aria-label="Strichcode scannen">${icon('scan')}</button>`))}</nav>`;
   if (v?.type === 'goals') goalSum();
   if (v?.type === 'shares') shareSum();
 }
@@ -572,12 +690,13 @@ const DO = {
   'quick-add': async d => {
     const f = findFood(d.id), v = top(), g = startAmount(f);
     if (!known(f.n.kcal)) return openFood(f, v.meal);
+    if (v.pick) return addIngredient(v.pick, f, g);
     const e = await addEntry(f, g, v.meal);
     toast(`${f.name}, ${nf(g, 1)} ${f.unit || 'g'} eingetragen`, 'Rückgängig', async () => { await del('entries', e.id); render(); });
   },
-  own: () => { const v = top(); push({ type: 'own', back: 'Produkt', meal: v.meal, name: v.q?.trim() }); },
+  own: () => { const v = top(); push({ type: 'own', back: 'Produkt', meal: v.meal, pick: v.pick, name: v.q?.trim() }); },
   quick: () => push({ type: 'quick', back: 'Schnelleintrag', meal: top().meal }),
-  fix: () => { const v = top(); push({ type: 'own', back: 'Produkt', meal: v.meal, food: v.food }); },
+  fix: () => { const v = top(); push({ type: 'own', back: 'Produkt', meal: v.meal, pick: v.pick, food: v.food }); },
   fav: async () => { const v = top(), f = data.foods.get(v.food.id) || v.food; await put('foods', { ...f, fav: !f.fav }); toast(f.fav ? 'Aus den Favoriten entfernt' : 'Zu den Favoriten hinzugefügt'); const y = scrollY; keepAmount(v); render(); scrollTo(0, y); },
   less: () => { const v = top(); v.g = Math.max(v.step === 10 ? 1 : v.step, tidy(v.g - v.step)); amountChanged(v); },
   more: () => { const v = top(); v.g = Math.min(5000, tidy(v.g + v.step)); amountChanged(v); },
@@ -592,6 +711,7 @@ const DO = {
   save: async () => {
     const v = top();
     if (!v.g) return toast('Bitte gib eine Menge ein.');
+    if (v.pick) return addIngredient(v.pick, v.food, v.g);
     if (v.entry) {
       await put('entries', { ...v.entry, g: v.g, meal: v.meal, name: v.food.name, n: { ...v.food.n }, foodId: v.food.id });
       pop();
@@ -636,6 +756,63 @@ const DO = {
   },
   'rename-template': async () => { const t = data.templates.get(top().id), name = await ask({ title: 'Umbenennen', ok: 'Speichern', input: { label: 'Name', value: t.name } }); if (name) { await put('templates', { ...t, name }); render(); } },
   'delete-template': async () => { const t = data.templates.get(top().id); S.stack.pop(); await del('templates', t.id); render(); toast(`${t.name} gelöscht`, 'Rückgängig', async () => { await put('templates', t); render(); }); },
+  // Rezepte
+  'rec-tab': d => { S.recTab = d.k; render(); },
+  'rec-filter': d => { const v = top() || S; v.recF = d.k; const x = $('.tabs').scrollLeft; render(); $('.tabs').scrollLeft = x; },
+  recipe: d => {
+    const v = top();
+    if (v?.type === 'planPick') return push({ type: 'schedule', back: 'Einplanen', id: d.id, day: v.day, meal: R.byId(d.id).meals[0] ?? 1, portions: 1 });
+    push({ type: 'recipe', back: 'Rezept', id: d.id, cook: R.byId(d.id).portions });
+  },
+  'recipe-new': () => editRecipe(null),
+  'recipe-edit': () => editRecipe(R.byId(top().id)),
+  'recipe-delete': async () => {
+    const r = R.byId(top().id);
+    if (!await ask({ title: 'Rezept löschen?', text: 'Bisherige Einträge bleiben erhalten. Aus dem Wochenplan verschwindet es.', ok: 'Löschen' })) return;
+    S.stack.pop();
+    await R.remove(r.id);
+    while (top() && top().food?.id === r.id) S.stack.pop();
+    render();
+    toast('Rezept gelöscht');
+  },
+  'recipe-share': () => { const r = R.byId(top().id); return share(new File([JSON.stringify(R.exportFile([r]))], `${r.name.replace(/[^\p{L}\p{N} -]/gu, '').trim() || 'rezept'}.json`, { type: 'application/json' })); },
+  'rec-fav': async () => { const { id } = top(), y = scrollY, list = data.settings.favRecipes || []; await set({ favRecipes: list.includes(id) ? list.filter(x => x !== id) : [...list, id] }); render(); scrollTo(0, y); },
+  cook: d => { const v = top(), y = scrollY; v.cook = Math.max(1, Math.round(v.cook + Number(d.n))); render(); scrollTo(0, y); },
+  'eat-recipe': () => { const r = R.byId(top().id), v = S.stack.find(x => x.type === 'add' || x.type === 'meal'); if (!v && S.tab !== 'heute') S.day = today(); openFood(R.asFood(r), v?.meal ?? nowMeal()); },
+  'draft-add': () => push({ type: 'add', back: 'Suche', pick: top().r, meal: 0, q: '', list: 'recent' }),
+  'draft-paste': () => push({ type: 'paste', back: 'Liste', text: '', found: [], r: top().r }),
+  'draft-del': d => { top().r.items.splice(Number(d.i), 1); const y = scrollY; render(); scrollTo(0, y); },
+  'paste-take': () => { const v = top(), list = v.found.filter(x => x.food); v.r.items.push(...list.map(x => R.itemOf(x.food, x.g))); pop(); toast(`${list.length} ${list.length === 1 ? 'Zutat' : 'Zutaten'} übernommen`); },
+  // Wochenplan
+  'plan-move': d => { S.planWeek = addDays(weekStart(), Number(d.n)); render(); },
+  'plan-add': d => push({ type: 'planPick', back: 'Rezepte', day: d.day, recQ: '', recF: 'all' }),
+  'plan-recipe': () => push({ type: 'schedule', back: 'Einplanen', id: top().id, day: today(), meal: R.byId(top().id).meals[0] ?? 1, portions: 1 }),
+  sched: d => { const v = top(), x = $('.tabs').scrollLeft; if (d.k === 'day') v.day = d.v; else v.portions = Math.max(.5, v.portions + Number(d.v)); render(); $('.tabs').scrollLeft = x; },
+  'plan-save': async () => {
+    const v = top(), r = R.byId(v.id);
+    await put('plan', { id: newId(), day: v.day, meal: v.meal, recipe: r.id, name: r.name, portions: v.portions });
+    S.stack = []; S.tab = 'rezepte'; S.recTab = 'plan'; S.planWeek = weekOf(v.day)[0];
+    render(); scrollTo(0, 0);
+    toast(`${r.name} für ${dayTitle(v.day)} eingeplant`);
+  },
+  'plan-del': async d => { const p = data.plan.get(d.id), y = scrollY; await del('plan', p.id); render(); scrollTo(0, y); toast('Aus dem Plan genommen', 'Rückgängig', async () => { await put('plan', p); render(); }); },
+  'eat-plan': async d => {
+    const p = data.plan.get(d.id), r = R.byId(p.recipe);
+    if (!r) { await del('plan', p.id); render(); return toast('Das Rezept gibt es nicht mehr.'); }
+    const f = R.asFood(r);
+    if (!known(f.n.kcal)) return toast('Bei einer Zutat fehlen die Kalorien.');
+    const e = await addEntry(f, Math.round(f.portions[0].g * p.portions), p.meal, p.day);
+    render();
+    toast(`${r.name} eingetragen`, 'Rückgängig', async () => { await del('entries', e.id); render(); });
+  },
+  shop: () => push({ type: 'shop', back: 'Einkaufsliste' }),
+  'shop-check': async d => { const done = shopDone(), y = scrollY; await set({ shop: { week: weekStart(), done: done.includes(d.k) ? done.filter(x => x !== d.k) : [...done, d.k] } }); render(); scrollTo(0, y); },
+  'shop-share': async () => {
+    const done = shopDone(), text = R.shopping(shopPlans()).filter(i => !done.includes(i.key)).map(i => `${i.name}, ${amountText(i.g, i.unit)}${i.pieces ? ` (etwa ${i.pieces})` : ''}`).join('\n');
+    if (navigator.share) { try { await navigator.share({ text }); } catch (e) { if (e.name !== 'AbortError') toast('Teilen hat nicht geklappt.'); } return; }
+    await navigator.clipboard.writeText(text);
+    toast('Liste kopiert');
+  },
   nutrient: d => push({ type: 'nutrient', back: NUTRIENTS.find(x => x[0] === d.k)[1], k: d.k, per: 'portion', meal: top()?.meal }),
   per: d => { top().per = d.k; const y = scrollY; render(); scrollTo(0, y); },
   week: () => {
@@ -672,6 +849,13 @@ const DO = {
   color: d => design({ color: Number(d.k) }),
   backup,
 };
+function addIngredient(r, f, g) {
+  r.items.push(R.itemOf(f, g));
+  while (top().type !== 'recipeForm') S.stack.pop();
+  render();
+  scrollTo(0, top().scroll || 0);
+  toast(`${f.name} hinzugefügt`);
+}
 const tidy = x => Math.round(x * 10) / 10;
 const keepAmount = v => { const g = parse($('#amount')?.value); if (g) v.g = g; };
 async function design(change) { const y = scrollY; await set(change); applyDesign(); render(); scrollTo(0, y); }
@@ -688,15 +872,18 @@ async function online(v) {
   if (top() === v) redraw(v);
 }
 
-async function backup() {
-  const name = `eat-backup-${today()}.json`, file = new File([JSON.stringify(exportAll())], name, { type: 'application/json' });
+// Datei teilen, sonst herunterladen. Liefert false, wenn abgebrochen wurde.
+async function share(file) {
   if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') toast('Teilen hat nicht geklappt.'); return; }
-  } else {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(file); a.download = name; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    try { await navigator.share({ files: [file] }); return true; } catch (e) { if (e.name !== 'AbortError') toast('Teilen hat nicht geklappt.'); return false; }
   }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  return true;
+}
+async function backup() {
+  if (!await share(new File([JSON.stringify(exportAll())], `eat-backup-${today()}.json`, { type: 'application/json' }))) return;
   await set({ lastBackup: new Date().toISOString() });
   render();
   toast('Backup erstellt');
@@ -708,6 +895,25 @@ const IN = {
   q: el => { const v = top(); v.q = el.value; v.online = null; v.error = null; redraw(v); },
   amount: el => { const v = top(), g = parse(el.value); v.g = g && g <= 5000 ? g : 0; amountChanged(v, true); },
   'copy-meal': async el => { if (!el.value) return; const day = el.value, m = Number(el.dataset.meal), items = mealItems(S.day, m); el.value = ''; await addCopies(items, day, m, `Kopiert auf ${dayShort(day)}`); },
+  'rec-q': el => { const v = top() || S; v.recQ = el.value; $('#recipes').innerHTML = recipeRows(v); },
+  draft: el => {
+    const v = top();
+    if (el.name === 'steps') v.steps = el.value;
+    else v.r[el.name] = ['portions', 'minutes', 'weight'].includes(el.name) ? parse(el.value) : el.value;
+    if (el.name === 'portions') $('#draft-sum').innerHTML = draftSum(v.r);
+  },
+  'draft-g': el => { const v = top(); v.r.items[el.dataset.i].g = parse(el.value) || 0; $('#draft-sum').innerHTML = draftSum(v.r); },
+  paste: el => { const v = top(); v.text = el.value; v.found = R.parseText(v.text); $('#found').innerHTML = pasted(v); $('#take').disabled = !v.found.some(x => x.food); },
+  'recipe-file': async el => {
+    const file = el.files[0];
+    el.value = '';
+    if (!file) return;
+    let list;
+    try { list = R.readFile(await file.text()); } catch (e) { return ask({ title: 'Das hat nicht geklappt', text: e.message, ok: 'Okay', cancel: null }); }
+    await put('recipes', ...list);
+    render();
+    toast(`${list.length} ${list.length === 1 ? 'Rezept' : 'Rezepte'} übernommen`);
+  },
   'goal-sum': goalSum,
   'share-sum': shareSum,
   body: el => { const v = top(); v.p[el.name] = parse(el.value); const ok = ready(v.p); $('#suggestion').innerHTML = suggestion(ok && suggest(v.p)); $('#apply').disabled = !ok; },
@@ -733,11 +939,12 @@ const IN = {
     toast('Backup eingespielt');
   },
 };
-const CHANGE_ONLY = new Set(['day', 'copy-meal', 'photo', 'restore']);
+const CHANGE_ONLY = new Set(['day', 'copy-meal', 'photo', 'restore', 'recipe-file']);
 const FORM = {
   online: () => { document.activeElement?.blur(); online(top()); },
   own: f => saveOwn(f, top()),
   quick: f => saveQuick(f, top()),
+  recipe: () => saveRecipe(top()),
   goals: async f => {
     const g = Object.fromEntries(['kcal', 'p', 'c', 'f', 'fib'].map(k => [k, parse(f[k].value)])), water = parse(f.water.value);
     if (!(g.kcal >= 800 && g.kcal <= 8000)) { $('#form-error').textContent = 'Die Kalorien sollten zwischen 800 und 8.000 liegen.'; return; }
@@ -792,6 +999,7 @@ try {
   applyDesign();
   render();
   F.loadBls().then(() => { if (top()?.type === 'add') redraw(top()); }).catch(() => toast('Die Lebensmittelliste konnte nicht geladen werden.'));
+  R.loadLibrary().then(() => { if (!top() && S.tab === 'rezepte' && S.recTab === 'list') $('#recipes').innerHTML = recipeRows(S); }).catch(() => toast('Die Rezepte konnten nicht geladen werden.'));
   navigator.storage?.persist?.().catch(() => {});
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 } catch (e) {

@@ -1,17 +1,17 @@
 // Alle Daten liegen in IndexedDB auf dem Gerät. Beim Start kommt alles in den Speicher, jede Änderung wird sofort geschrieben.
 import { DEFAULT_GOALS } from './nutri.js';
 
-const NAME = 'eat-tracker', STORES = ['foods', 'entries', 'days', 'templates', 'settings'];
-const FIRST = { id: 'main', goals: DEFAULT_GOALS, goalsSet: false, profile: null, water: 2500, shares: null, learned: null, style: 'B', color: 1, lastBackup: null, firstUse: null };
+const NAME = 'eat-tracker', STORES = ['foods', 'entries', 'days', 'templates', 'settings', 'recipes', 'plan'];
+const FIRST = { id: 'main', goals: DEFAULT_GOALS, goalsSet: false, profile: null, water: 2500, shares: null, learned: null, favRecipes: [], shop: null, style: 'B', color: 1, lastBackup: null, firstUse: null };
 
 let db;
-export const data = { foods: new Map(), entries: new Map(), days: new Map(), templates: new Map(), settings: { ...FIRST } };
+export const data = { foods: new Map(), entries: new Map(), days: new Map(), templates: new Map(), recipes: new Map(), plan: new Map(), settings: { ...FIRST } };
 
 const done = tx => new Promise((ok, no) => { tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error); });
 const result = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 
 export async function open() {
-  const req = indexedDB.open(NAME, 1);
+  const req = indexedDB.open(NAME, 2);
   req.onupgradeneeded = () => STORES.forEach(s => req.result.objectStoreNames.contains(s) || req.result.createObjectStore(s, { keyPath: 'id' }));
   db = await result(req);
   db.onversionchange = () => db.close();
@@ -60,11 +60,14 @@ const num = v => typeof v === 'number' && Number.isFinite(v);
 const okN = n => n && typeof n === 'object' && Object.values(n).every(v => v === null || num(v));
 const okDay = d => /^\d{4}-\d\d-\d\d$/.test(d);
 const okGoal = g => g && ['kcal', 'p', 'c', 'f', 'fib'].every(k => num(g[k]) && g[k] >= 0) && g.kcal > 0;
+const okItems = a => Array.isArray(a) && a.every(i => i && num(i.g) && typeof i.name === 'string' && okN(i.n));
 const CHECK = {
   foods: x => typeof x.name === 'string' && okN(x.n),
   entries: x => okDay(x.day) && [0, 1, 2, 3].includes(x.meal) && num(x.g) && typeof x.name === 'string' && okN(x.n),
   days: x => okDay(x.id),
-  templates: x => typeof x.name === 'string' && Array.isArray(x.items) && x.items.every(i => num(i.g) && typeof i.name === 'string' && okN(i.n)),
+  templates: x => typeof x.name === 'string' && okItems(x.items),
+  recipes: x => typeof x.name === 'string' && x.portions > 0 && Array.isArray(x.steps) && okItems(x.items),
+  plan: x => okDay(x.day) && [0, 1, 2, 3].includes(x.meal) && typeof x.recipe === 'string' && x.portions > 0,
   settings: x => okGoal(x.goals?.rest) && okGoal(x.goals?.train) && (!x.shares || (Array.isArray(x.shares) && x.shares.length === 4 && x.shares.every(num))),
 };
 // Prüft eine Backup-Datei vollständig, bevor irgendetwas ersetzt wird.
@@ -72,6 +75,9 @@ export function readBackup(text) {
   let b;
   try { b = JSON.parse(text); } catch { throw new Error('Die Datei ist kein lesbares Backup.'); }
   if (b?.app !== 'eat' || b.version !== 1) throw new Error('Das ist kein Backup dieser App.');
+  // Rezepte und Wochenplan gibt es erst seit Version 1.2, ältere Backups enthalten sie nicht
+  b.recipes ??= [];
+  b.plan ??= [];
   for (const s of STORES) {
     if (!Array.isArray(b[s]) || !b[s].every(x => x && typeof x.id === 'string' && CHECK[s](x))) throw new Error('Das Backup ist beschädigt. Es wurde nichts geändert.');
   }

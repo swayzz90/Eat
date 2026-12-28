@@ -105,7 +105,7 @@ try {
   });
   await step('Vorlage speichern und nutzen', async () => {
     await go('Als Vorlage speichern'); await page.fill('dialog input', 'Mein Müsli'); await page.locator('dialog button', { hasText: 'Speichern' }).click(); await has('Vorlage gespeichert');
-    await go('Heute'); await go('Vorlagen'); await has('Mein Müsli'); await shot('12-vorlagen'); await page.locator('.row .main').first().click(); await go('Snack', true); await shot('13-vorlage');
+    await go('Heute'); await go('Rezepte'); await go('Vorlagen'); await has('Mein Müsli'); await shot('12-vorlagen'); await page.locator('.row .main').first().click(); await go('Snack', true); await shot('13-vorlage');
     await go('Zu den Snacks hinzufügen'); await has('zu den Snacks hinzugefügt'); await go('Rückgängig'); await has('198 von');
   });
   await step('Wasser, Trainingstag, Gewicht', async () => {
@@ -147,10 +147,34 @@ try {
   await step('Ziele von Hand', async () => {
     await go('Trainingstag'); await go('Anpassen'); await page.fill('[name=kcal]', '3000'); await has('weniger als dein Ziel'); await go('Rest mit Kohlenhydraten'); await has('passen zum Ziel'); await shot('19-ziele-form'); await go('Speichern', true); await has('3.000'); await shot('20-ziele');
   });
+  await step('Rezepte: Bibliothek, Filter, eintragen', async () => {
+    await page.locator('.nav button').nth(1).click(); await go('Rezepte', true).catch(() => {}); await page.locator('.seg button').first().click(); await has('Chili con Carne'); await shot('50-rezepte');
+    await go('Vegetarisch'); assert.ok(!(await text()).includes('Chili con Carne')); await go('Alle', true); await page.fill('input[type=search]', 'linsen'); await has('Linsensuppe'); await page.locator('#recipes .row').first().click();
+    await has('Zubereitung'); await shot('51-rezept'); await go('Eine Portion mehr'); await go('Favorit'); await go('Essen eintragen'); await has('Berechnet aus den Zutaten'); await go('½ Portion'); await go('Abend', true); await go('Zum Abendessen hinzufügen'); await has('eingetragen'); await has('Heute');
+  });
+  await step('Eigenes Rezept mit eingefügter Liste', async () => {
+    await page.locator('.nav button').nth(1).click(); await page.fill('input[type=search]', ''); await go('Neu', true); await page.fill('[name=name]', 'Omas Eintopf'); await page.fill('[name=portions]', '4'); await go('Speichern', true); await has('mindestens eine Zutat');
+    await go('Liste einfügen'); await page.fill('textarea', '1 kg Kartoffeln\n3 Karotten\n2 EL Olivenöl\nSalz und Pfeffer\n400 g Rinderhack'); await has('wird übersprungen'); await shot('52-liste'); await go('Übernehmen'); await has('4 Zutaten übernommen');
+    await go('Zutat suchen'); await page.fill('input[type=search]', 'petersilie'); await page.locator('.row .main').first().click(); assert.ok(!(await text()).includes('Zu welcher Mahlzeit')); await page.fill('#amount', '30'); await go('Zum Rezept hinzufügen');
+    assert.equal(await page.inputValue('[name=name]'), 'Omas Eintopf'); await page.locator('.ing input').first().fill('800'); await page.fill('[name=steps]', 'Alles schneiden.\n\nKochen.'); await shot('53-formular'); await go('Speichern', true); await has('Rezept gespeichert'); await has('Alles schneiden.'); await has('800 g');
+    await go('Bearbeiten'); await page.locator('.ing .add').last().click(); await go('Speichern', true); await has('Rezept gespeichert'); assert.ok(!(await text()).includes('Petersilie'));
+  });
+  await step('Wochenplan und Einkaufsliste', async () => {
+    await go('Einplanen'); await go('Mehr'); await shot('54-einplanen'); await go('Abend', true); await go('Einplanen', true); await has('eingeplant'); await has('Abendessen, 1,5 Portionen');
+    await page.locator('[data-do=plan-add]').last().click(); await has('Rezept wählen'); await page.locator('#recipes .row', { hasText: 'Shakshuka' }).click(); await go('Mittag', true); await go('Einplanen', true); await has('Shakshuka'); await shot('55-woche');
+    await go('Einkaufsliste'); await has('Kartoffeln'); await page.locator('[role=checkbox]').first().click(); await page.waitForSelector('.done'); await shot('56-einkauf'); await go('Rezepte');
+    await page.locator('.nav button').first().click(); await has('Geplant: Omas Eintopf'); await page.locator('.row .main', { hasText: 'Abendessen' }).click(); await page.locator('[data-do=eat-plan]').click(); await has('Omas Eintopf eingetragen'); await page.waitForTimeout(100); assert.equal(await page.locator('[data-do=eat-plan]').count(), 0); await shot('57-geplant'); await go('Heute');
+  });
+  await step('Rezept-Datei einspielen und Rezept löschen', async () => {
+    await page.locator('.nav button').nth(1).click(); await page.locator('.seg button').first().click(); await go('Eigene'); const file = { mimeType: 'application/json', name: 'r.json' };
+    await page.setInputFiles('[data-in=recipe-file]', { ...file, buffer: Buffer.from('{"app":"eat"}') }); await has('keine Rezept-Datei'); await page.locator('dialog button', { hasText: 'Okay' }).click();
+    await page.setInputFiles('[data-in=recipe-file]', { ...file, buffer: Buffer.from(JSON.stringify({ app: 'eat-rezepte', version: 1, rezepte: [{ name: 'Aus dem Buch', portions: 2, items: [['M713100', 500], ['F503100', 120]], steps: ['Rühren.'] }] })) }); await has('Aus dem Buch');
+    await page.locator('#recipes .row', { hasText: 'Aus dem Buch' }).click(); await go('Löschen'); await page.locator('dialog button', { hasText: 'Löschen' }).click(); await has('Rezept gelöscht'); await page.waitForTimeout(100); assert.ok(!(await page.locator('#recipes').innerText()).includes('Aus dem Buch')); await go('Alle', true); await go('Ziele', true);
+  });
   await step('Backup sichern und einspielen', async () => {
     await page.evaluate(() => { navigator.canShare = undefined; });
     const [d] = await Promise.all([page.waitForEvent('download'), go('Sichern')]); const file = join(tmp, 'b.json'); await d.saveAs(file); await has('Backup erstellt');
-    const n = JSON.parse(readFileSync(file)).entries.length;
+    const n = JSON.parse(readFileSync(file)).entries.length; assert.equal(JSON.parse(readFileSync(file)).recipes.length, 1);
     await page.evaluate(async () => { const { data, del } = await import('./js/store.js'); await del('entries', ...data.entries.keys()); });
     await page.setInputFiles('[data-in=restore]', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"gym"}') }); await has('kein Backup dieser App'); await page.locator('dialog button', { hasText: 'Okay' }).click();
     await page.setInputFiles('[data-in=restore]', file); await has(`${n} Einträge`); await page.locator('dialog button', { hasText: 'Ersetzen' }).click(); await has('Backup eingespielt');
