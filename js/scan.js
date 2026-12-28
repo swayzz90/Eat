@@ -42,6 +42,8 @@ export async function readPhoto(file) {
   return null;
 }
 
+const SETTLE = 800;
+
 // Startet die Kamera im Video-Element. found(code) wird einmal gerufen. Gibt eine Funktion zum Beenden zurück.
 export async function startCamera(video, found) {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Dieser Browser gibt die Kamera nicht frei.');
@@ -56,6 +58,8 @@ export async function startCamera(video, found) {
   if (!video.isConnected) { stop(); return stop; }
   video.srcObject = stream;
   await video.play().catch(() => {});
+  // iPhones mit mehreren Linsen beginnen im Weitwinkel (0,5x) und springen dann auf 1x. Das Bild erscheint erst danach.
+  setTimeout(() => video.classList.add('ready'), SETTLE);
   engine().catch(() => {});
   const canvas = document.createElement('canvas'), x = canvas.getContext('2d', { willReadFrequently: true });
   let last = null;
