@@ -2,7 +2,7 @@
 import { DEFAULT_GOALS } from './nutri.js';
 
 const NAME = 'eat-tracker', STORES = ['foods', 'entries', 'days', 'templates', 'settings'];
-const FIRST = { id: 'main', goals: DEFAULT_GOALS, goalsSet: false, profile: null, water: 2500, style: 'B', color: 1, lastBackup: null, firstUse: null };
+const FIRST = { id: 'main', goals: DEFAULT_GOALS, goalsSet: false, profile: null, water: 2500, shares: null, learned: null, style: 'B', color: 1, lastBackup: null, firstUse: null };
 
 let db;
 export const data = { foods: new Map(), entries: new Map(), days: new Map(), templates: new Map(), settings: { ...FIRST } };
@@ -65,7 +65,7 @@ const CHECK = {
   entries: x => okDay(x.day) && [0, 1, 2, 3].includes(x.meal) && num(x.g) && typeof x.name === 'string' && okN(x.n),
   days: x => okDay(x.id),
   templates: x => typeof x.name === 'string' && Array.isArray(x.items) && x.items.every(i => num(i.g) && typeof i.name === 'string' && okN(i.n)),
-  settings: x => okGoal(x.goals?.rest) && okGoal(x.goals?.train),
+  settings: x => okGoal(x.goals?.rest) && okGoal(x.goals?.train) && (!x.shares || (Array.isArray(x.shares) && x.shares.length === 4 && x.shares.every(num))),
 };
 // Prüft eine Backup-Datei vollständig, bevor irgendetwas ersetzt wird.
 export function readBackup(text) {

@@ -126,8 +126,26 @@ try {
     });
     await go('Verlauf'); await has('kcal im Schnitt'); await page.locator('[data-do=bar]').nth(3).click(); await has('g Protein'); await shot('16-verlauf-7'); await go('30 Tage'); await shot('17-verlauf-30'); await go('90 Tage'); await shot('18-verlauf-90');
   });
+  await step('Wochenbericht', async () => {
+    await go('Wochenbericht'); await has('Kalorien im Schnitt'); await go('Woche davor'); await shot('40-woche-davor'); await go('Woche danach');
+    while (await page.getByRole('button', { name: 'Woche danach' }).isEnabled()) await go('Woche danach');
+    await has('Die Woche läuft noch'); await has('besten Lebensmittel'); await shot('41-woche'); await go('Verlauf');
+  });
+  await step('Gelernter Verbrauch passt die Ziele an', async () => {
+    await has('kcal am Tag'); await shot('42-verbrauch'); assert.match(await text(), /Gelernt aus 2\d Tagen/);
+    if (await page.getByRole('button', { name: 'Ziele anpassen' }).count()) { await go('Ziele anpassen'); await has('Den nächsten Vorschlag'); await go('Rückgängig'); await has('Vorschlag für'); } else await has('passt dazu');
+  });
+  await step('Nährstoffe suchen', async () => {
+    await page.locator('.nav button').first().click(); await go('Frühstück eintragen'); await go('Nährstoffe'); await go('Eisen'); await has('Referenzmenge pro Tag: 14 mg'); await shot('43-eisen'); await go('pro 100 kcal');
+    await page.locator('.row').first().click(); await has('von 15 Punkten'); await go('Eisen'); await go('Suche'); await go('Heute');
+    await page.locator('.goal .open').click(); await go('Magnesium'); await has('Referenzmenge'); await go('Nährwerte'); await go('Heute');
+  });
+  await step('Kalorien verteilen', async () => {
+    await go('Ziele', true); await go('Kalorien auf Mahlzeiten'); await page.fill('[name=s0]', '30'); await has('es müssen 100 % sein'); await go('Speichern', true); await has('zusammen 100 ergeben');
+    await page.fill('[name=s2]', '28'); await has('Am Ruhetag'); await shot('44-verteilen'); await go('Speichern', true); await has('Gespeichert');
+  });
   await step('Ziele von Hand', async () => {
-    await go('Ziele', true); await go('Trainingstag'); await go('Anpassen'); await page.fill('[name=kcal]', '3000'); await has('weniger als dein Ziel'); await go('Rest mit Kohlenhydraten'); await has('passen zum Ziel'); await shot('19-ziele-form'); await go('Speichern', true); await has('3.000'); await shot('20-ziele');
+    await go('Trainingstag'); await go('Anpassen'); await page.fill('[name=kcal]', '3000'); await has('weniger als dein Ziel'); await go('Rest mit Kohlenhydraten'); await has('passen zum Ziel'); await shot('19-ziele-form'); await go('Speichern', true); await has('3.000'); await shot('20-ziele');
   });
   await step('Backup sichern und einspielen', async () => {
     await page.evaluate(() => { navigator.canShare = undefined; });

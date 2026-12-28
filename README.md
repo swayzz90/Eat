@@ -7,6 +7,7 @@ Kalorien und Nährwerte zählen, kostenlos und ohne Konto. Alle Daten bleiben au
 - Protein, Kohlenhydrate, Fett, dazu Ballaststoffe, Zucker, Salz, Vitamine und Mineralstoffe
 - Punkte von 1 bis 15 für Lebensmittel, Mahlzeiten und Tage
 - Eigene Ziele für Ruhe- und Trainingstage, Wasser, Gewicht mit Trend, Verlauf, Backup als Datei
+- Wochenbericht, Suche nach guten Nährstoffquellen, Verbrauch, der aus Essen und Gewicht mitlernt
 - Vier Stile in fünf Farben
 
 ## Auf dem iPhone installieren
@@ -32,6 +33,6 @@ Bei jeder Änderung `VERSION` in `sw.js` und `js/app.js` erhöhen, sonst zeigt d
 
 ## Quellen und Lizenzen
 
-- Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 — Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de). Für `data/bls.json` wurden Nährstoffe ausgewählt, Werte gerundet, Spuren als 0 gesetzt sowie Alltagsnamen und Portionen ergänzt.
+- Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 — Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de). Für `data/bls.json` wurden Nährstoffe ausgewählt, Werte gerundet, Spuren als 0 gesetzt, ein offensichtlicher Ausreißer (Vitamin A bei Magermilch) entfernt sowie Alltagsnamen und Portionen ergänzt.
 - Markenprodukte: [Open Food Facts](https://world.openfoodfacts.org), [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Wird live abgefragt und liegt nicht im Repo.
 - Strichcode-Leser: [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), MIT, siehe `vendor/zxing-wasm-LICENSE.txt`.

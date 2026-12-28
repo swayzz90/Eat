@@ -106,7 +106,7 @@ export const carbsFor = (kcal, p, f) => Math.max(0, Math.round((kcal - 4 * p - 9
 
 // Grundumsatz nach Mifflin-St Jeor, mal Aktivität, mal Ziel. Protein 1,8 g pro kg, Fett rund 28 % der Energie.
 export function suggest({ sex, age, height, weight, activity, aim }) {
-  const base = 10 * weight + 6.25 * height - 5 * age + (sex === 'm' ? 5 : sex === 'w' ? -161 : -78);
+  const base = baseRate({ sex, age, height, weight });
   const kcal = Math.round(base * activity * AIMS[aim][1] / 50) * 50;
   const make = k => {
     const p = Math.round(1.8 * weight / 5) * 5, f = Math.round(kcal * .28 / 9 / 5) * 5;
@@ -122,9 +122,11 @@ export const DEFAULT_GOALS = {
 export const MEALS = ['Frühstück', 'Mittagessen', 'Abendessen', 'Snacks'];
 export const MEALS_SHORT = ['Frühstück', 'Mittag', 'Abend', 'Snack'];
 export const mealFor = date => (date.getHours() < 12 ? 0 : date.getHours() < 18 ? 1 : 2);
-export function mealBudgets(kcal) {
-  const r = x => Math.round(kcal * x / 10) * 10;
-  const b = [r(.25), r(1 / 3), r(1 / 3)];
+export const DEFAULT_SHARES = [25, 33, 33, 9];
+// shares: Prozent je Mahlzeit, zusammen 100. Rundungsreste landen bei den Snacks.
+export function mealBudgets(kcal, shares) {
+  const r = x => Math.round(kcal * x / 10) * 10, [a, b_, c] = shares ? shares.map(x => x / 100) : [.25, 1 / 3, 1 / 3];
+  const b = [r(a), r(b_), r(c)];
   return [...b, Math.max(0, kcal - b[0] - b[1] - b[2])];
 }
 
@@ -138,6 +140,88 @@ export function trend(points, perDay = .1) {
     last = day;
     return { day, kg, trend: t };
   });
+}
+
+// ---------- Verbrauch, der mitlernt ----------
+const KCAL_PER_KG = 7700;                        // übliche Näherung für 1 kg Körpergewicht
+export const baseRate = ({ sex, age, height, weight }) => 10 * weight + 6.25 * height - 5 * age + (sex === 'm' ? 5 : sex === 'w' ? -161 : -78);
+
+// Rechnet aus Essen und Gewichtsverlauf zurück: Verbrauch = gegessen minus das, was sich im Gewicht zeigt.
+// days: [{ day, kcal, goal }], weights: [{ day, kg }], beide nur aus dem betrachteten Zeitraum. formula: Schätzung aus Körperdaten oder null.
+// Ergebnis: { kcal, plus (Unsicherheit), perWeek (kg), days, weights } oder { need: { days, weights, span } }
+export function expenditure(days, weights, formula = null) {
+  // Tage mit weniger als 40 % des Ziels sind fast immer unvollständig eingetragen
+  const full = days.filter(d => d.kcal >= d.goal * .4), n = full.length, m = weights.length;
+  const span = m > 1 ? daysBetween(weights[0].day, weights[m - 1].day) : 0;
+  const need = { days: Math.max(0, 10 - n), weights: Math.max(0, 6 - m), span: Math.max(0, 13 - span) };
+  if (need.days || need.weights || need.span) return { need };
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const x = weights.map(w => daysBetween(weights[0].day, w.day)), y = weights.map(w => w.kg), mx = mean(x), my = mean(y);
+  const sxx = x.reduce((a, v) => a + (v - mx) ** 2, 0), slope = x.reduce((a, v, i) => a + (v - mx) * (y[i] - my), 0) / sxx;
+  // Tagesschwankungen von mindestens 0,4 kg annehmen, damit wenige glatte Werte nicht zu sicher wirken
+  const rest = Math.max(.4 ** 2, x.reduce((a, v, i) => a + (y[i] - my - slope * (v - mx)) ** 2, 0) / (m - 2));
+  const eat = full.map(d => d.kcal), me = mean(eat), vEat = eat.reduce((a, v) => a + (v - me) ** 2, 0) / (n - 1) / n;
+  let kcal = me - slope * KCAL_PER_KG, v = rest / sxx * KCAL_PER_KG ** 2 + vEat;
+  // Je unsicherer die eigene Messung, desto mehr zählt die Formel (typischer Fehler rund 250 kcal)
+  if (formula) { const w = 250 ** 2 / (250 ** 2 + v); kcal = w * kcal + (1 - w) * formula; v = w * v; }
+  return { kcal: Math.round(kcal / 10) * 10, plus: Math.round(Math.sqrt(v) / 10) * 10, perWeek: slope * 7, days: n, weights: m };
+}
+
+// Neue Ziele aus dem gelernten Verbrauch. Der Abstand zwischen Ruhe- und Trainingstag bleibt, höchstens 250 kcal pro Schritt.
+export function adjustGoals(goals, burn, aim, trainShare, floor) {
+  const gap = goals.train.kcal - goals.rest.kcal, wish = burn * AIMS[aim][1] - gap * trainShare;
+  const step = Math.max(-250, Math.min(250, wish - goals.rest.kcal));
+  const rest = Math.max(Math.round(floor / 50) * 50, Math.round((goals.rest.kcal + step) / 50) * 50);
+  const make = (g, kcal) => ({ ...g, kcal, c: carbsFor(kcal, g.p, g.f) });
+  return { rest: make(goals.rest, rest), train: make(goals.train, rest + gap) };
+}
+
+// ---------- Nährstoffe suchen ----------
+export const NUTRIENTS = [['p', 'Protein', 'g', 'p'], ['fib', 'Ballaststoffe', 'g', 'fib'], ...MICROS];
+export const refOf = (key, goal) => (key === 'p' || key === 'fib' ? goal[key] : NRV[key]);
+// Beste Quellen. per: 'portion' (erste Portion), 'g' (100 g) oder 'kcal' (100 kcal). Liefert [{ f, g, v }]
+// Von Varianten wie "Paprika, rot" und "Paprika, grün" bleibt nur die beste.
+export function sources(foods, key, per = 'portion') {
+  const seen = new Set(), once = ({ f }) => { const base = f.name.split(',')[0]; return !seen.has(base) && seen.add(base); };
+  return foods.filter(f => known(f.n[key]) && f.n[key] > 0 && known(f.n.kcal)).map(f => {
+    const g = per === 'kcal' ? 1e4 / Math.max(f.n.kcal, 10) : per === 'g' ? 100 : f.portions?.[0]?.g || 100;
+    return { f, g, v: f.n[key] * g / 100 };
+  }).sort((a, b) => b.v - a.v).filter(once);
+}
+// Anteil der Kalorien, für die es zu diesem Nährstoff eine Angabe gibt. Darunter sagt eine Lücke nichts aus.
+export function coverage(items, key) {
+  let all = 0, has = 0;
+  for (const i of items) { const k = (i.n.kcal || 0) * i.g / 100; all += k; if (known(i.n[key])) has += k; }
+  return all ? has / all : 0;
+}
+
+// ---------- Woche ----------
+// days: [{ day, items, goal }] mit nur den Tagen, an denen etwas eingetragen ist
+export function weekReport(days) {
+  if (!days.length) return null;
+  const rows = days.map(d => { const s = total(d.items).sum; return { ...d, sum: s, score: score(d.items, d.goal)?.points ?? null }; });
+  const avg = f => rows.reduce((a, r) => a + f(r), 0) / rows.length, all = days.flatMap(d => d.items), scored = rows.filter(r => r.score !== null);
+  const foods = new Map();
+  for (const d of days) for (const i of d.items) {
+    if (i.quick) continue;
+    const key = i.foodId || i.name, o = foods.get(key) || { name: i.name, foodId: i.foodId, n: i.n, g: 0, kcal: 0, days: new Set(), goal: d.goal };
+    o.g += i.g; o.kcal += (i.n.kcal || 0) * i.g / 100; o.days.add(d.day);
+    foods.set(key, o);
+  }
+  const rated = [...foods.values()].map(o => ({ ...o, days: o.days.size, s: foodScore(o, o.goal) })).filter(o => o.s && o.kcal > 0);
+  // Lücken: im Schnitt unter 70 % der Referenz, nur wenn genug Angaben da sind
+  const share = ([k]) => avg(r => r.sum[k] / refOf(k, r.goal));
+  const checked = NUTRIENTS.filter(x => coverage(all, x[0]) >= .6);
+  return {
+    count: rows.length, kcal: avg(r => r.sum.kcal), goal: avg(r => r.goal.kcal), p: avg(r => r.sum.p), pGoal: avg(r => r.goal.p),
+    near: rows.filter(r => Math.abs(r.sum.kcal - r.goal.kcal) <= r.goal.kcal * .1).length,
+    protein: rows.filter(r => r.sum.p >= r.goal.p * .9).length,
+    score: scored.length ? scored.reduce((a, r) => a + r.score, 0) / scored.length : null,
+    best: rated.filter(o => o.s.points >= 11).sort((a, b) => b.s.points - a.s.points || b.kcal - a.kcal).slice(0, 3),
+    weak: rated.filter(o => o.s.points <= 6).sort((a, b) => b.kcal - a.kcal).slice(0, 3),
+    gaps: checked.map(x => ({ key: x[0], name: x[1], share: share(x) })).filter(x => x.share < .7).sort((a, b) => a.share - b.share).slice(0, 4),
+    checked: checked.length,
+  };
 }
 
 // ---------- Tage als 'JJJJ-MM-TT' in Ortszeit ----------

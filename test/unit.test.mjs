@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as N from '../js/nutri.js';
 import { readBackup } from '../js/store.js';
-import { fromOff, loadBls, searchLocal, bakery, sameEan } from '../js/foods.js';
+import { fromOff, loadBls, searchLocal, bakery, everydayFoods, sameEan } from '../js/foods.js';
 import { validEan } from '../js/scan.js';
 
 const bls = JSON.parse(readFileSync(new URL('../data/bls.json', import.meta.url)));
@@ -71,4 +71,47 @@ test('Offline-Liste: alle Dateien da, Versionen gleich', () => {
   const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), sw = read('sw.js');
   for (const [, f] of sw.match(/FILES = \[([\s\S]*?)\]/)[1].matchAll(/'([^']+)'/g)) if (f !== './') assert.ok(read(f).length, f);
   assert.equal(sw.match(/VERSION = '(.+?)'/)[1], read('js/app.js').match(/VERSION = '(.+?)'/)[1]);
+});
+
+// Simulierte Person: verbraucht `burn`, isst `eat`, Waage schwankt
+const sim = (burn, eat, n = 28) => {
+  let kg = 82, seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - .5; };
+  const days = [], weights = [];
+  for (let i = 0; i < n; i++) { const day = N.addDays('2026-11-01', i), kcal = eat + rnd() * 400; days.push({ day, kcal, goal: 2400 }); weights.push({ day, kg: kg + rnd() * .8 }); kg += (kcal - burn) / 7700; }
+  return [days, weights];
+};
+test('Verbrauch lernt aus Essen und Gewicht', () => {
+  const r = N.expenditure(...sim(2700, 2300));
+  assert.ok(Math.abs(r.kcal - 2700) < 150, `${r.kcal} ± ${r.plus}`); assert.ok(r.perWeek < 0 && r.plus < 150);
+  // Kurzer Zeitraum: unsicherer, liegt deshalb näher an der Formel
+  const kurz = N.expenditure(...sim(2700, 2300, 14), 2400), lang = N.expenditure(...sim(2700, 2300), 2400);
+  assert.ok(Math.abs(lang.kcal - 2700) < 160); assert.ok(kurz.plus > lang.plus);
+});
+test('Verbrauch: zu wenig Daten und unvollständige Tage', () => {
+  const [d, w] = sim(2700, 2300);
+  assert.deepEqual(N.expenditure(d.slice(0, 4), w.slice(0, 3)).need, { days: 6, weights: 3, span: 11 });
+  const holes = d.map((x, i) => (i % 5 ? x : { ...x, kcal: 300 }));
+  assert.ok(Math.abs(N.expenditure(holes, w).kcal - 2700) < 170);
+});
+test('Zielanpassung: höchstens 250 kcal, nie unter den Grundumsatz', () => {
+  const g = N.DEFAULT_GOALS, up = N.adjustGoals(g, 3400, 'keep', 0, 1800);
+  assert.equal(up.rest.kcal, 2650); assert.equal(up.train.kcal, 2950); assert.equal(up.rest.p, g.rest.p);
+  assert.ok(Math.abs(4 * up.rest.p + 4 * up.rest.c + 9 * up.rest.f - 2650) <= 4);
+  assert.equal(N.adjustGoals(g, 1500, 'lose', 0, 2300).rest.kcal, 2300);
+  assert.equal(N.adjustGoals(g, 2550, 'keep', .5, 1800).rest.kcal, 2400);
+});
+test('Nährstoff-Suche findet bekannte Quellen', () => {
+  const foods = everydayFoods(), top = (k, per) => N.sources(foods, k, per).slice(0, 12).map(x => x.f.name).join(', ');
+  assert.match(top('C', 'g'), /Paprika/); assert.match(top('B12', 'g'), /Lachs|Hering|Leber|Makrele/); assert.match(top('fib', 'g'), /Lein|Chia|Bohnen|Linsen/);
+});
+test('Wochenbericht', () => {
+  const goal = rest, f = q => { const x = first(q); return { foodId: x.id, name: x.name, n: x.n }; };
+  const items = [{ ...f('Magerquark'), g: 500 }, { ...f('Brokkoli'), g: 300 }, { ...f('Vollmilchschokolade'), g: 100 }, { quick: true, name: 'Döner', g: 100, n: { kcal: 900, p: 40, c: null } }];
+  const r = N.weekReport([{ day: '2026-12-21', items, goal }, { day: '2026-12-22', items, goal }]);
+  assert.equal(r.count, 2); assert.equal(r.best.length, 2); assert.equal(r.weak[0].name, first('Vollmilchschokolade').name); assert.equal(r.weak[0].days, 2); assert.equal(r.weak[0].g, 200);
+  assert.equal(N.weekReport([]), null); assert.ok(r.gaps.every(x => x.share < .7));
+});
+test('Budgets je Mahlzeit', () => {
+  assert.deepEqual(N.mealBudgets(2400), [600, 800, 800, 200]); assert.deepEqual(N.mealBudgets(2000, [20, 40, 30, 10]), [400, 800, 600, 200]);
 });

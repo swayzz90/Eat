@@ -180,6 +180,13 @@ details[open] summary svg{transform:rotate(-90deg)}
 .mic{display:grid;grid-template-columns:1fr auto;gap:5px 12px;padding:9px 0;border-top:1px solid var(--line);font-size:15px}
 .mic .meter{grid-column:1/-1;height:5px}
 
+button.mic{width:100%;text-align:left}
+.mic .muted{display:inline-flex;align-items:center;gap:4px}.mic svg.i{width:16px;height:16px}
+.link{width:100%;text-align:left}.link>svg{color:var(--ash)}.row.link .val{text-align:right}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px}
+.facts div{display:flex;flex-direction:column;gap:2px;font-size:14px;color:var(--ash)}
+.facts b{font-size:27px;line-height:1.15;font-weight:700;letter-spacing:-.02em;color:var(--ink)}
+
 /* Verlauf */
 .chart{width:100%;display:block;overflow:visible;touch-action:pan-y}
 .chart text{font:500 11px var(--ui);fill:var(--ash)}
