@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="de" data-style="B" data-color="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Eat</title>
+<meta name="description" content="Kalorien und Nährwerte zählen. Alle Daten bleiben auf dem Gerät.">
+<meta name="theme-color" content="#08080a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Eat">
+<meta name="format-detection" content="telephone=no">
+<script>
+// Design vor dem ersten Zeichnen setzen, sonst blitzt kurz der falsche Stil auf.
+// Bei hellen Stilen braucht die iPhone-Statusleiste dunkle Schrift.
+(function () {
+  var t = {}, r = document.documentElement;
+  try { t = JSON.parse(localStorage.getItem('eat-design')) || {}; } catch (e) {}
+  if (/^[ABCD]$/.test(t.style)) r.dataset.style = t.style;
+  if (/^[1-5]$/.test(t.color)) r.dataset.color = t.color;
+  var light = r.dataset.style === 'C' || r.dataset.style === 'D';
+  r.classList.toggle('light', light);
+  var m = document.createElement('meta');
+  m.name = 'apple-mobile-web-app-status-bar-style';
+  m.content = light ? 'default' : 'black-translucent';
+  document.head.appendChild(m);
+})();
+</script>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="app"></main>
+<div id="nav"></div>
+<div id="cam"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="ask"></dialog>
+<noscript>Diese App braucht JavaScript.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
