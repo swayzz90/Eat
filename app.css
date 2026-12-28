@@ -169,7 +169,11 @@ html.light .field input,html.light .field select{background:rgba(255,255,255,.9)
 .amount input:focus{border-color:var(--ac)}
 .portions,.wrap{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}
 .wrap{margin:0;row-gap:12px}
-html.swiping{overflow-x:hidden}
+html.subpage{overflow-x:hidden}
+html.subpage #app,.cam{touch-action:pan-y}
+.tools{display:flex;align-items:center;gap:10px}
+.head>.pill,.head .tools{align-self:center}
+.head{flex-wrap:wrap}.head h1{white-space:nowrap}.head .tools{margin-left:auto}
 #app{position:relative}
 .field input[type=time]{display:block;text-align:left}
 .nut{display:flex;align-items:center;gap:9px;min-height:40px;border-top:1px solid var(--line);font-size:16px}

@@ -108,6 +108,14 @@ try {
     await go('Heute'); await go('Rezepte'); await go('Vorlagen'); await has('Mein Müsli'); await shot('12-vorlagen'); await page.locator('.row .main').first().click(); await go('Snack', true); await shot('13-vorlage');
     await go('Zu den Snacks hinzufügen'); await has('zu den Snacks hinzugefügt'); await go('Rückgängig'); await has('198 von');
   });
+  await step('Eigene Vorlage anlegen und ändern', async () => {
+    await page.locator('.nav button').nth(1).click(); await go('Vorlagen'); await go('Neue Vorlage'); await go('Speichern', true); await has('Namen ein');
+    await page.fill('[name=name]', 'Feierabend'); await go('Speichern', true); await has('mindestens ein Lebensmittel');
+    await go('Lebensmittel hinzufügen'); await has('Lebensmittel wählen'); await page.fill('input[type=search]', 'banane'); await page.locator('.row .main').first().click(); await page.fill('#amount', '150'); await go('Zur Vorlage hinzufügen');
+    assert.equal(await page.inputValue('[name=name]'), 'Feierabend'); assert.equal(await page.inputValue('.ing input'), '150'); await has('zusammen'); await shot('72-vorlage-neu'); await go('Speichern', true); await has('Vorlage gespeichert'); await has('Feierabend');
+    await page.locator('.row .main', { hasText: 'Feierabend' }).click(); await go('Bearbeiten'); await page.fill('.ing input', '200'); await page.fill('[name=name]', 'Abends'); await go('Speichern', true); await has('200 g'); await has('Abends');
+    await go('Löschen'); await has('Abends gelöscht'); await page.locator('.nav button').first().click();
+  });
   await step('Wasser, Trainingstag, Gewicht', async () => {
     await go('Training und Bewegung'); await page.getByRole('checkbox', { name: 'Trainingstag ohne Angaben' }).click(); await has('pauschal für den Trainingstag'); await go('Heute');
     await go('250 ml Wasser eintragen'); await go('250 ml Wasser eintragen'); await go('250 ml weniger'); await has('0,25 von 2,5 l');
@@ -154,7 +162,7 @@ try {
     await has('Zubereitung'); await shot('51-rezept'); await go('Eine Portion mehr'); await go('Favorit'); await go('Essen eintragen'); await has('Berechnet aus den Zutaten'); await go('½ Portion'); await go('Abend', true); await go('Zum Abendessen hinzufügen'); await has('eingetragen'); await has('Heute');
   });
   await step('Eigenes Rezept mit eingefügter Liste', async () => {
-    await page.locator('.nav button').nth(1).click(); await page.fill('input[type=search]', ''); await go('Neu', true); await page.fill('[name=name]', 'Omas Eintopf'); await page.fill('[name=portions]', '4'); await go('Speichern', true); await has('mindestens eine Zutat');
+    await page.locator('.nav button').nth(1).click(); await page.fill('input[type=search]', ''); await go('Neues Rezept'); await page.fill('[name=name]', 'Omas Eintopf'); await page.fill('[name=portions]', '4'); await go('Speichern', true); await has('mindestens eine Zutat');
     await go('Liste einfügen'); await page.fill('textarea', '1 kg Kartoffeln\n3 Karotten\n2 EL Olivenöl\nSalz und Pfeffer\n400 g Rinderhack'); await has('wird übersprungen'); await shot('52-liste'); await go('Übernehmen'); await has('4 Zutaten übernommen');
     await go('Zutat suchen'); await page.fill('input[type=search]', 'petersilie'); await page.locator('.row .main').first().click(); assert.ok(!(await text()).includes('Zu welcher Mahlzeit')); await page.fill('#amount', '30'); await go('Zum Rezept hinzufügen');
     assert.equal(await page.inputValue('[name=name]'), 'Omas Eintopf'); await page.locator('.ing input').first().fill('800'); await page.fill('[name=steps]', 'Alles schneiden.\n\nKochen.'); await shot('53-formular'); await go('Speichern', true); await has('Rezept gespeichert'); await has('Alles schneiden.'); await has('800 g');
@@ -188,7 +196,7 @@ try {
     await go('Training und Bewegung'); await go('Inliner entfernen'); await has('Inliner entfernt'); await go('Heute'); assert.ok(await goal() < after); await go('Ziele', true);
   });
   await step('Vom linken Rand wischen geht zurück', async () => {
-    const cdp = await ctx.newCDPSession(page), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const cdp = await ctx.newCDPSession(page), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' || type === 'touchCancel' ? [] : [{ x, y }] });
     const swipe = async (from, to, y = 400) => { await touch('touchStart', from, y); for (let i = 1; i <= 6; i++) { await touch('touchMove', from + (to - from) * i / 6, y); await page.waitForTimeout(40); } await touch('touchEnd'); await page.waitForTimeout(350); };
     const title = () => page.locator('#app h1').first().innerText();
     await page.locator('.nav button').first().click(); await go('Training und Bewegung'); await go('Joggen', true); assert.equal(await title(), 'Joggen');
@@ -198,7 +206,11 @@ try {
     await swipe(8, 300); assert.equal(await title(), 'Heute');
     await swipe(8, 300); assert.equal(await title(), 'Heute');
     assert.equal(await page.evaluate(() => document.querySelector('#app').style.left), '');
-    await go('Ziele', true);
+    // Bricht das System die Geste ab, nachdem weit genug gezogen wurde, geht es trotzdem zurück
+    await go('Einstellungen'); assert.equal(await title(), 'Einstellungen'); await shot('70-einstellungen');
+    await touch('touchStart', 8, 400); for (const x of [40, 80, 130, 180]) await touch('touchMove', x, 400); await touch('touchCancel'); await page.waitForTimeout(350);
+    assert.equal(await title(), 'Heute');
+    await go('Ziele', true); assert.ok(!(await text()).includes('Backup')); await shot('71-ziele'); await go('Einstellungen');
   });
   await step('Backup sichern und einspielen', async () => {
     await page.evaluate(() => { navigator.canShare = undefined; });
@@ -212,7 +224,7 @@ try {
   await step('Alle Stile und Farben', async () => {
     for (const s of ['A', 'B', 'C', 'D']) for (const c of [1, 2, 3, 4, 5]) {
       await page.locator(`[data-do=style][data-k=${s}]`).click(); await page.locator(`[data-do=color][data-k="${c}"]`).click();
-      if (c === 1 || (shots && s !== 'A')) { await page.locator('.nav button').first().click(); await shot(`30-${s}${c}`, false); if (c === 1) { await page.locator('.row .main', { hasText: 'Frühstück' }).click(); await page.locator('.row .main').first().click(); await shot(`31-${s}${c}-produkt`, false); await go('Frühstück'); await go('Heute'); } await go('Ziele', true); }
+      if (c === 1 || (shots && s !== 'A')) { await page.locator('[data-do=back]').click(); await page.locator('.nav button').first().click(); await shot(`30-${s}${c}`, false); if (c === 1) { await page.locator('.row .main', { hasText: 'Frühstück' }).click(); await page.locator('.row .main').first().click(); await shot(`31-${s}${c}-produkt`, false); await go('Frühstück'); await go('Heute'); } await go('Einstellungen'); }
     }
     await page.locator('[data-do=style][data-k=D]').click(); await page.locator('[data-do=color][data-k="3"]').click(); await page.waitForTimeout(100);
   });
