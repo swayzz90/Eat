@@ -1,0 +1,234 @@
+# Alltagsnamen für den Bundeslebensmittelschlüssel (BLS).
+# Aufbau: BLS-Code | Name in der App | Portionen "Name=Gramm" mit ; getrennt | Suchwörter | Gruppe
+# Portionsgewichte sind übliche Richtwerte, keine Angaben aus dem BLS. Gruppe "back" erscheint unter Backwaren.
+B511000|Brötchen, hell|1 Brötchen=50;1 halbes=25|semmel schrippe weck weizenbrötchen kaiserbrötchen|back
+B421000|Roggenvollkornbrötchen|1 Brötchen=65|semmel|back
+B411000|Vollkornbrötchen|1 Brötchen=65|semmel weizenvollkorn|back
+B561000|Dinkelbrötchen|1 Brötchen=60|semmel|back
+B521000|Roggenbrötchen|1 Brötchen=60|semmel röggelchen|back
+B591000|Mehrkornbrötchen|1 Brötchen=65|semmel körnerbrötchen|back
+B516700|Kürbiskernbrötchen|1 Brötchen=70|semmel kürbiskern|back
+B531000|Haferbrötchen|1 Brötchen=65|semmel|back
+B881200|Proteinbrötchen|1 Brötchen=70|eiweißbrötchen semmel|back
+D7A5400|Milchbrötchen|1 Stück=45|milchweck|back
+D7A5500|Rosinenbrötchen|1 Stück=60||back
+B723000|Laugenbrezel|1 Brezel=85|breze bretzel laugengebäck|back
+B723100|Laugenbrötchen|1 Stück=70;1 Laugenstange=85|laugenstange laugenweck|back
+B723500|Laugengebäck mit Käse|1 Stück=95|käsestange käselaugen|back
+D771600|Croissant|1 Stück=60|buttercroissant hörnchen|back
+D771700|Schokocroissant|1 Stück=75|nougatcroissant nuss-nougat|back
+D7A7200|Franzbrötchen|1 Stück=80|zimt|back
+D7A7600|Schokoplunder|1 Stück=90|schokobrötchen pain au chocolat|back
+D7A7400|Puddingplunder|1 Stück=110|puddingbrezel puddingteilchen|back
+D7A7500|Quarkplunder|1 Stück=110|quarktasche topfen|back
+D7A7800|Apfeltasche|1 Stück=95||back
+D741600|Donut|1 Stück=60|berliner krapfen|back
+D750200|Streuselschnecke|1 Stück=120|streuseltaler|back
+D733600|Nussecke|1 Stück=90||back
+D750100|Amerikaner|1 Stück=90||back
+D400400|Schokomuffin|1 Stück=90|muffin|back
+D461700|Butterkuchen|1 Stück=80|zuckerkuchen|back
+D461500|Streuselkuchen|1 Stück=100||back
+D1A1000|Apfelstreuselkuchen|1 Stück=130|apfelkuchen|back
+D4A3000|Käsekuchen ohne Boden|1 Stück=130||back
+B101000|Vollkornbrot|1 Scheibe=50||back
+B221000|Roggenbrot|1 Scheibe=50||back
+B271000|Roggenmischbrot|1 Scheibe=45|graubrot bauernbrot mischbrot|back
+B251000|Weizenmischbrot|1 Scheibe=45|graubrot mischbrot|back
+B710500|Dinkelbrot|1 Scheibe=45||back
+B881100|Eiweißbrot|1 Scheibe=45|proteinbrot|back
+B106700|Vollkornbrot mit Kürbiskernen|1 Scheibe=50||back
+B781200|Baguette|1 Stück=60;1 ganzes=250|stangenbrot|back
+B782100|Fladenbrot|1 Viertel=125|pide|back
+B780500|Pumpernickel|1 Scheibe=40||back
+B314000|Toastbrot|1 Scheibe=25|buttertoast|back
+B111200|Vollkorntoast|1 Scheibe=25||back
+B6A2000|Knäckebrot|1 Scheibe=10|roggenknäcke|back
+C133000|Haferflocken|1 Portion=50;1 Esslöffel=10|porridge hafer|
+C138000|Haferkleie|1 Esslöffel=10||
+C512300|Früchtemüsli, ungesüßt|1 Portion=60|müsli|
+C514200|Knuspermüsli|1 Portion=50|crunchy granola|
+C515000|Cornflakes|1 Portion=30||
+C352000|Reis, roh|1 Portion=75|basmati jasmin weißer|
+C352032|Reis, gekocht|1 Portion=180|basmati jasmin weißer|
+C351032|Naturreis, gekocht|1 Portion=180|vollkornreis|
+E401000|Nudeln, roh|1 Portion=100|pasta spaghetti penne teigwaren|
+E401032|Nudeln, gekocht|1 Portion=220|pasta spaghetti penne teigwaren|
+E510000|Vollkornnudeln, roh|1 Portion=100|pasta spaghetti|
+C119232|Couscous, gekocht|1 Portion=180||
+C119132|Bulgur, gekocht|1 Portion=180||
+C118032|Quinoa, gekocht|1 Portion=180||
+C532700|Reiswaffeln|1 Waffel=8||
+K110132|Kartoffeln, gekocht|1 mittelgroße=90;1 Portion=250|salzkartoffel|
+K120134|Pellkartoffeln|1 mittelgroße=90|kartoffel|
+K110100|Kartoffeln, roh geschält|1 mittelgroße=90||
+X654042|Pommes frites|1 kleine=100;1 große=170|fritten|
+G230100|Mangold|1 Portion=150||
+E111100|Ei, roh|1 Ei (M)=53;1 Ei (L)=60|hühnerei|
+E111132|Ei, gekocht|1 Ei (M)=53;1 Ei (L)=60|hühnerei frühstücksei|
+E113100|Eiklar|1 Stück=33|eiweiß|
+E112100|Eigelb|1 Stück=19|eidotter|
+Y720143|Rührei|2 Eier=120||
+Y710142|Spiegelei|1 Stück=50||
+M713100|Magerquark|1 Becher=250;1 halber Becher=125;1 Esslöffel=30|quark topfen speisequark|
+M713300|Quark 20 % Fett|1 halber Becher=125|speisequark topfen|
+M713500|Quark 40 % Fett|1 halber Becher=125|speisequark topfen|
+M710100|Skyr natur|1 Portion=150;1 Becher=400||
+M711100|Körniger Frischkäse|1 Becher=200|hüttenkäse cottage cheese|
+M710800|Frischkäse, Doppelrahm|1 Esslöffel=30|philadelphia|
+M141300|Joghurt 3,5 % Fett|1 Becher=150|naturjoghurt|
+M141200|Joghurt 1,5 % Fett|1 Becher=150|naturjoghurt fettarm|
+M141500|Sahnejoghurt 10 % Fett|1 Becher=150|griechischer joghurt|
+M241300|Fruchtjoghurt|1 Becher=150||
+M111300|Vollmilch 3,5 %|1 Glas=200|milch|
+M111200|Milch 1,5 %|1 Glas=200|fettarme milch|
+M111100|Magermilch|1 Glas=200|milch|
+M150000|Buttermilch|1 Glas=200||
+C660000|Haferdrink|1 Glas=200|hafermilch|
+H841100|Sojadrink|1 Glas=200|sojamilch|
+H800000|Mandeldrink|1 Glas=200|mandelmilch|
+M173800|Schlagsahne|1 Becher=200;1 Esslöffel=15|sahne|
+M172700|Schmand|1 Esslöffel=25||
+M172500|Saure Sahne|1 Esslöffel=25|sauerrahm|
+M402600|Gouda|1 Scheibe=30|käse|
+M304600|Emmentaler|1 Scheibe=30|käse|
+M501700|Butterkäse|1 Scheibe=30|käse|
+M032100|Mozzarella|1 Kugel=125||
+M0A1000|Mozzarella light|1 Kugel=125||
+M012200|Feta|1 Portion=50|schafskäse hirtenkäse|
+M306400|Parmesan|1 Esslöffel=8|hartkäse|
+M602600|Camembert|1 Portion=30||
+Q630000|Butter|1 Teelöffel=5||
+Q400000|Margarine|1 Teelöffel=5||
+Q120000|Olivenöl|1 Esslöffel=10;1 Teelöffel=4|öl|
+Q180000|Rapsöl|1 Esslöffel=10;1 Teelöffel=4|öl|
+Q320000|Sonnenblumenöl|1 Esslöffel=10;1 Teelöffel=4|öl|
+Q550000|Kokosöl|1 Esslöffel=10|öl kokosfett|
+V416100|Hähnchenbrust, roh|1 Filet=150|hühnchen huhn chicken|
+Y562032|Hähnchenbrust, gebraten|1 Filet=130|hühnchen huhn chicken|
+V486100|Putenbrust, roh|1 Schnitzel=130|truthahn|
+Y583212|Putenschnitzel, gebraten|1 Schnitzel=120|truthahn|
+W561000|Putenbrust, Aufschnitt|1 Scheibe=15|truthahn wurst|
+U010100|Rinderhackfleisch, roh|1 Portion=125|hack rinderhack|
+U020100|Schweinehackfleisch, roh|1 Portion=125|hack|
+U211100|Rinderfilet, roh|1 Portion=180|steak|
+U131100|Rindersteak, roh|1 Steak=200|rumpsteak|
+U611100|Schweinefilet, roh|1 Portion=150||
+U541100|Schweineschnitzel, roh|1 Schnitzel=130||
+Y036122|Frikadelle|1 Stück=100|bulette fleischpflanzerl|
+W424000|Kochschinken|1 Scheibe=30|schinken|
+W443000|Lachsschinken|1 Scheibe=10|schinken|
+W140000|Salami|1 Scheibe=8|wurst|
+W327000|Leberwurst|1 Portion=30|streichwurst|
+W234000|Fleischwurst|1 Portion=50|lyoner|
+W211200|Wiener Würstchen|1 Stück=50|würstchen frankfurter|
+W222600|Bratwurst|1 Stück=130|rostbratwurst|
+T410100|Lachs, roh|1 Filet=125||
+T410600|Räucherlachs|1 Scheibe=25||
+T121100|Thunfisch, roh|1 Steak=150||
+T207100|Seelachs, roh|1 Filet=150|köhler|
+T204100|Kabeljau, roh|1 Filet=150|dorsch|
+T422100|Forelle, roh|1 Filet=130||
+T753100|Garnelen, roh|1 Portion=100|shrimps krabben|
+T107600|Makrele, geräuchert|1 Filet=100||
+H861000|Tofu|1 Portion=100||
+H730132|Linsen, gekocht|1 Portion=150||
+G770432|Kichererbsen, gekocht|1 Portion=130||
+H742132|Kidneybohnen, gekocht|1 Portion=130||
+H960000|Hummus|1 Esslöffel=30||
+G312100|Brokkoli, roh|1 Portion=200|broccoli|
+G312132|Brokkoli, gekocht|1 Portion=200|broccoli|
+G211100|Spinat|1 Portion=150||
+G543100|Paprika, rot|1 Stück=150|gemüsepaprika|
+G542100|Paprika, gelb|1 Stück=150|gemüsepaprika|
+G541100|Paprika, grün|1 Stück=150|gemüsepaprika|
+G561100|Tomate|1 Stück=80;1 Cherrytomate=12|cherrytomate|
+G520100|Gurke|1 halbe=200;1 ganze=400|salatgurke|
+G620100|Karotte|1 Stück=80|möhre mohrrübe wurzel|
+G582100|Zucchini|1 Stück=200||
+G311100|Blumenkohl|1 Portion=200||
+G480100|Zwiebel|1 Stück=80||
+G490100|Knoblauch|1 Zehe=3||
+G470100|Lauch|1 Stange=200|porree|
+G450100|Spargel|1 Portion=250||
+G510100|Aubergine|1 Stück=250||
+G342100|Weißkohl|1 Portion=150|kraut|
+G341100|Rotkohl|1 Portion=150|blaukraut|
+G332100|Rosenkohl|1 Portion=150||
+G331100|Kohlrabi|1 Stück=200||
+G105100|Kopfsalat|1 Portion=50|salat|
+G103100|Eisbergsalat|1 Portion=80|salat|
+G104100|Feldsalat|1 Portion=50|salat|
+G130100|Rucola|1 Portion=30|rauke salat|
+G691100|Radieschen|1 Stück=10||
+G760100|Erbsen, grün|1 Portion=100||
+G710132|Grüne Bohnen, gekocht|1 Portion=150||
+G570132|Mais, gekocht|1 Portion=80|zuckermais|
+K701100|Champignons|1 Portion=100|pilze|
+F110100|Apfel|1 Stück=150||
+F503100|Banane|1 Stück=120||
+F130100|Birne|1 Stück=170||
+F603100|Orange|1 Stück=160|apfelsine|
+F606100|Mandarine|1 Stück=60|clementine|
+F601100|Zitrone|1 Stück=60||
+F604100|Grapefruit|1 halbe=130||
+F514100|Kiwi|1 Stück=75||
+F516100|Mango|1 halbe=150||
+F501100|Ananas|1 Scheibe=80||
+F535100|Wassermelone|1 Portion=250|melone|
+F203100|Pfirsich|1 Stück=130||
+F220100|Pflaume|1 Stück=35|zwetschge|
+F310100|Weintrauben|1 Portion=125|trauben|
+F211100|Süßkirschen|1 Portion=125|kirschen|
+F301100|Erdbeeren|1 Portion=150||
+F302100|Himbeeren|1 Portion=125||
+F304100|Heidelbeeren|1 Portion=125|blaubeeren|
+F502100|Avocado|1 halbe=80||
+F504400|Datteln, getrocknet|1 Stück=8||
+H210100|Mandeln|1 Handvoll=30||
+H120100|Walnüsse|1 Handvoll=30|nüsse|
+H130100|Haselnüsse|1 Handvoll=30|nüsse|
+H170100|Cashewkerne|1 Handvoll=30|nüsse|
+H110600|Erdnüsse, geröstet|1 Handvoll=30|nüsse|
+H110800|Erdnussmus|1 Esslöffel=15|erdnussbutter peanut|
+H212800|Mandelmus|1 Esslöffel=15||
+H310100|Kürbiskerne|1 Esslöffel=10||
+H430100|Sonnenblumenkerne|1 Esslöffel=10||
+H410100|Leinsamen|1 Esslöffel=10||
+H480100|Chiasamen|1 Esslöffel=10||
+S120000|Honig|1 Teelöffel=8;1 Esslöffel=20||
+S132000|Konfitüre|1 Esslöffel=20|marmelade|
+S145000|Nuss-Nougat-Creme|1 Esslöffel=20|nutella schokocreme|
+S530000|Milchschokolade|1 Riegel=17;1 Tafel=100||
+S560000|Zartbitterschokolade|1 Riegel=17;1 Tafel=100|dunkle|
+S361000|Fruchtgummi|1 Handvoll=30|gummibärchen|
+S241000|Vanilleeis|1 Kugel=50|eis|
+D630400|Butterkeks|1 Stück=5|kekse|
+D064000|Salzstangen|1 Handvoll=25||
+C518000|Popcorn, gesalzen|1 Portion=30||
+S830000|Müsliriegel|1 Riegel=25||
+R141100|Ketchup|1 Esslöffel=17||
+Q991000|Mayonnaise|1 Esslöffel=15|mayo|
+R132000|Senf|1 Teelöffel=8||
+R143000|Sojasoße|1 Esslöffel=15||
+R160000|Tomatenmark|1 Esslöffel=20||
+X372012|Pesto verde|1 Esslöffel=20|basilikum|
+X321163|Tomatensoße|1 Portion=125||
+X912033|Pizza Margherita|1 Pizza=350||
+X914133|Pizza Salami|1 Pizza=380||
+X730033|Lasagne|1 Portion=350||
+Y921162|Döner mit Geflügel|1 Döner=350|kebab dürüm|
+Y921062|Döner mit Kalb oder Rind|1 Döner=350|kebab dürüm|
+Y911060|Hamburger|1 Stück=110|burger|
+Y911160|Cheeseburger|1 Stück=120|burger|
+Y943032|Currywurst|1 Portion=180||
+N410100|Kaffee, schwarz|1 Tasse=150||
+N414000|Cappuccino|1 Tasse=180|kaffee|
+N418000|Latte macchiato|1 Glas=250|kaffee|
+N330000|Cola|1 Glas=200;1 Dose=330|coca|
+N331000|Cola zero|1 Glas=200;1 Dose=330|coca light|
+F110600|Apfelsaft|1 Glas=200|saft|
+F603600|Orangensaft|1 Glas=200|saft|
+P163000|Pils|1 Flasche=330;1 halber Liter=500|bier|
+P151100|Weizenbier|1 halber Liter=500|bier hefeweizen|
+P2A3000|Rotwein, trocken|1 Glas=150|wein|

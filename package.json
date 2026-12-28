@@ -1,0 +1,9 @@
+{
+  "name": "eat",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/unit.test.mjs",
+    "start": "python3 -m http.server 8080"
+  }
+}
