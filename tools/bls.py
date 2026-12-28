@@ -24,6 +24,10 @@ FIELDS = [
 ]
 TRACE = {"<LOD", "<LOQ", "<LOD or <LOQ", "TR", "Spuren"}  # nachgewiesen klein: zählt als 0
 
+# Offensichtliche Ausreißer in der Quelle, in der App "keine Angabe".
+# Magermilch: 415 µg Vitamin A, H-Magermilch dagegen 7 µg und Vollmilch 25 µg.
+WRONG = {("M111100", "A")}
+
 
 def number(value, divisor, digits, where):
     if value is None or value == "-":
@@ -64,7 +68,7 @@ def main(path):
             continue
         code = row[0]
         seen.add(code)
-        values = [number(row[i], d, n, f"{code} {k}") for i, d, n, k in columns]
+        values = [None if (code, k) in WRONG else number(row[i], d, n, f"{code} {k}") for i, d, n, k in columns]
         food = [code, row[1].strip(), values]
         if code in everyday:
             name, portions, words, group = everyday[code]

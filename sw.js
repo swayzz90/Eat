@@ -1,5 +1,5 @@
 // Offline-Speicher. Bei jeder Änderung an der App VERSION erhöhen, sonst bleibt auf dem Handy der alte Stand.
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CACHE = 'eat-' + VERSION;
 const FILES = [
   './', 'index.html', 'app.css', 'manifest.json', 'js/app.js', 'js/ui.js', 'js/store.js', 'js/foods.js', 'js/nutri.js', 'js/scan.js',

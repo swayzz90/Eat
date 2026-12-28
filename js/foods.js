@@ -8,7 +8,7 @@ const words = s => fold(s).split(/[^a-z0-9%]+/).filter(Boolean);
 
 // ---------- Bundeslebensmittelschlüssel ----------
 let bls = [], loading;
-export const everyday = () => bls.filter(b => b.order !== null).sort((a, b) => a.order - b.order);
+const everyday = () => bls.filter(b => b.order !== null).sort((a, b) => a.order - b.order);
 export function loadBls() {
   loading ??= fetch('data/bls.json').then(r => { if (!r.ok) throw new Error('Lebensmittelliste fehlt'); return r.json(); }).then(d => {
     bls = d.foods.map(([code, name, values, day]) => ({
@@ -39,6 +39,8 @@ function rank(text, head, query) {
   if (head.startsWith(query[0])) points += 5;
   return points - head.length / 40;
 }
+
+export const everydayFoods = () => everyday().map(withSaved);
 
 export function searchLocal(q, limit = 40) {
   const query = words(q);

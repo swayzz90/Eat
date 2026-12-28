@@ -1,5 +1,6 @@
 import {
   EXTRAS, MICROS, MEALS, MEALS_SHORT, ACTIVITY, AIMS, KEYS, known, total, score, foodScore, reasons, carbsFor, suggest,
+  NUTRIENTS, DEFAULT_SHARES, refOf, sources, weekReport, expenditure, adjustGoals, baseRate,
   mealFor, mealBudgets, trend, dayKey, dayDate, addDays, daysBetween, weekOf,
 } from './nutri.js';
 import { data, open, put, del, set, newId, dayInfo, setDay, entriesOf, goalOf, exportAll, readBackup, importAll } from './store.js';
@@ -7,7 +8,7 @@ import * as F from './foods.js';
 import { startCamera, readPhoto, validEan } from './scan.js';
 import { h, icon, nf, gf, kg, parse, ring, meter, toast, ask } from './ui.js';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const MEAL_ICONS = ['cup', 'fork', 'bowl', 'apple'];
@@ -52,7 +53,7 @@ const mealItems = (day, meal) => entriesOf(day).filter(e => e.meal === meal);
 // ---------- Heute ----------
 function heute() {
   const goal = goalOf(S.day), entries = entriesOf(S.day), t = total(entries).sum, info = dayInfo(S.day), set_ = data.settings;
-  const left = goal.kcal - Math.round(t.kcal), budgets = mealBudgets(goal.kcal);
+  const left = goal.kcal - Math.round(t.kcal), budgets = mealBudgets(goal.kcal, set_.shares);
   const water = info.water || 0;
   const macro = (name, k, cls) => h`<div class="macro"><span>${name}</span><span><b>${nf(t[k])}</b> / ${nf(goal[k])} g</span>${meter(t[k] / goal[k], cls)}</div>`;
   return h`
@@ -100,9 +101,11 @@ function nutrients(sum, miss, count) {
   <div class="nut"><dt>Ballaststoffe</dt>${cell('fib', 'g')}</div>
   <div class="nut"><dt>Salz</dt>${cell('salt', 'g')}</div></dl>`;
 }
-const micros = (sum, miss, count) => h`<div>${MICROS.map(([k, name, unit, ref]) => (miss[k] >= count
-  ? h`<div class="mic"><span>${name}</span><span class="muted">keine Angabe</span></div>`
-  : h`<div class="mic"><span>${name}</span><span class="muted">${miss[k] > 0 && 'mind. '}${amountOf(sum[k], unit)} · ${nf(sum[k] / ref * 100)} %</span>${meter(sum[k] / ref)}</div>`))}</div>`;
+const micros = (sum, miss, count, link = false) => h`<div>${MICROS.map(([k, name, unit, ref]) => {
+  const none = miss[k] >= count;
+  const row = h`<span>${name}</span><span class="muted">${none ? 'keine Angabe' : h`${miss[k] > 0 && 'mind. '}${amountOf(sum[k], unit)} · ${nf(sum[k] / ref * 100)} %`}${link && icon('right')}</span>${!none && meter(sum[k] / ref)}`;
+  return link ? h`<button class="mic" data-do="nutrient" data-k="${k}">${row}</button>` : h`<div class="mic">${row}</div>`;
+})}</div>`;
 
 const scoreCard = s => (s
   ? h`<section class="card score" aria-label="Bewertung"><div class="l"><span class="big">${s.points}</span><span class="txt"><span class="name" style="font-size:17px;font-weight:600">von 15 Punkten</span><br><span class="s14 muted">${reasons(s)}</span></span></div><div class="dots" aria-hidden="true">${Array.from({ length: 15 }, (_, i) => h`<i class="${i < s.points && 'x'}"></i>`)}</div></section>`
@@ -116,15 +119,20 @@ function details() {
   ${!items.length ? h`<p class="empty">Für diesen Tag ist noch nichts eingetragen.</p>` : h`<div class="stack">
   ${scoreCard(score(items, goal))}
   <section class="card">${nutrients(t.sum, t.miss, t.count)}<div class="nut"><dt class="muted s14">Ballaststoffe, Tagesziel</dt><dd class="s14 muted">${nf(goal.fib)} g</dd></div></section>
-  <section class="card"><h2>Vitamine und Mineralstoffe</h2><p class="s14 muted" style="margin:4px 0 10px">Anteil an der EU-Referenzmenge für Erwachsene. „Mind.“ heißt: Bei einem Teil der Lebensmittel fehlt die Angabe.</p>${micros(t.sum, t.miss, t.count)}</section></div>`}`;
+  <section class="card"><h2>Vitamine und Mineralstoffe</h2><p class="s14 muted" style="margin:4px 0 10px">Anteil an der EU-Referenzmenge für Erwachsene. „Mind.“ heißt: Bei einem Teil der Lebensmittel fehlt die Angabe. Tippe auf einen Nährstoff, um gute Quellen zu sehen.</p>${micros(t.sum, t.miss, t.count, true)}</section></div>`}`;
 }
 
 // ---------- Mahlzeit ----------
+function restHint(goal) {
+  const t = total(entriesOf(S.day)).sum, p = Math.round(goal.p - t.p), f = Math.round(goal.fib - t.fib);
+  const open_ = [p > 5 && `${nf(p)} g Protein`, f > 3 && `${nf(f)} g Ballaststoffe`].filter(Boolean);
+  return h`<p class="note">${open_.length ? `Für den Tag fehlen noch ${open_.join(' und ')}.` : 'Protein und Ballaststoffe sind für diesen Tag geschafft.'}</p>`;
+}
 function meal(v) {
   const items = mealItems(S.day, v.meal), t = total(items), goal = goalOf(S.day), before = addDays(S.day, -1), prev = mealItems(before, v.meal);
   return h`${backBar()}<div class="title"><h1>${MEALS[v.meal]}</h1><span class="sub-t">${dayTitle(S.day)}${items.length > 0 && `, ${nf(t.sum.kcal)} kcal`}</span></div>
   <div class="stack">${items.length ? h`
-    ${scoreCard(score(items, goal))}
+    ${scoreCard(score(items, goal))}${restHint(goal)}
     <section class="card flat">${items.map(e => h`<div class="row"><button class="main" data-do="edit" data-id="${e.id}"><span class="txt"><span class="name">${e.name}</span><span class="s14 muted">${e.quick ? 'Schnelleintrag' : `${nf(e.g, 1)} ${e.unit || 'g'}`}${known(e.n.p) && ` · ${gf(e.n.p * e.g / 100)} g Protein`}</span></span><span class="val">${nf(e.n.kcal * e.g / 100)} kcal</span></button></div>`)}</section>
     <section class="card">${nutrients(t.sum, t.miss, t.count)}</section>
     <button class="btn soft" data-do="save-template">Als Vorlage speichern</button>
@@ -134,7 +142,7 @@ function meal(v) {
 }
 
 // ---------- Eintragen ----------
-const LISTS = [['recent', 'Zuletzt'], ['fav', 'Favoriten'], ['back', 'Backwaren'], ['templates', 'Vorlagen'], ['own', 'Eigene']];
+const LISTS = [['recent', 'Zuletzt'], ['fav', 'Favoriten'], ['back', 'Backwaren'], ['templates', 'Vorlagen'], ['own', 'Eigene'], ['nutrients', 'Nährstoffe']];
 function add(v) {
   return h`${backBar()}<div class="title"><h1>${v.pick ? 'Zutat wählen' : MEALS[v.meal]}</h1></div>
   <form class="search" data-form="online"><label>${icon('search')}<input type="search" value="${v.q}" data-in="q" placeholder="Lebensmittel suchen" aria-label="Lebensmittel suchen" autocomplete="off" autocorrect="off" enterkeyhint="search"></label><button class="add" type="button" data-do="scan" aria-label="Strichcode scannen">${icon('scan')}</button></form>
@@ -160,11 +168,12 @@ function results(v) {
   }
   const lists = { recent: F.recent, fav: F.favorites, back: F.bakery, own: F.own };
   const empty = { recent: 'Hier erscheint, was du zuletzt gegessen hast.', fav: 'Tippe bei einem Lebensmittel auf den Stern, dann steht es hier.', own: 'Noch keine eigenen Produkte.', back: 'Die Liste lädt noch.' };
-  const list = v.list === 'templates' ? null : lists[v.list]();
+  const list = lists[v.list]?.();
   return h`<div class="tabs" role="group" aria-label="Listen">${LISTS.map(([k, n]) => h`<button class="chip ${v.list === k && 'on'}" data-do="list" data-list="${k}" aria-pressed="${String(v.list === k)}">${n}</button>`)}</div>
-  <div class="stack">${list ? (list.length ? rows(list) : h`<p class="empty">${empty[v.list]}</p>`) : templateRows()}
+  <div class="stack">${list ? (list.length ? rows(list) : h`<p class="empty">${empty[v.list]}</p>`) : v.list === 'templates' ? templateRows() : nutrientRows()}
   <div class="grid2"><button class="btn soft" data-do="quick">Schnelleintrag</button><button class="btn soft" data-do="own">Eigenes Produkt</button></div></div>`;
 }
+const nutrientRows = () => h`<p class="note">Wovon brauchst du mehr? Tippe auf einen Nährstoff.</p><section class="card flat">${NUTRIENTS.map(([k, n]) => h`<button class="row link" data-do="nutrient" data-k="${k}"><span class="txt name">${n}</span>${icon('right')}</button>`)}</section>`;
 const redraw = v => { const el = $('#results'); if (el) el.innerHTML = results(v); };
 
 const startAmount = f => f.lastG || f.portions?.[0]?.g || 100;
@@ -308,6 +317,85 @@ async function addCopies(items, day, meal_, text) {
   toast(text, 'Rückgängig', async () => { await del('entries', ...list.map(e => e.id)); render(); });
 }
 
+// ---------- Nährstoff ----------
+const PER = [['portion', 'pro Portion'], ['kcal', 'pro 100 kcal'], ['g', 'pro 100 g']];
+function nutrient(v) {
+  const [key, name, unit] = NUTRIENTS.find(x => x[0] === v.k), goal = goalOf(S.day), ref = refOf(key, goal), items = entriesOf(S.day), t = total(items);
+  // Nur Lebensmittel, die auch insgesamt gut abschneiden. Öle und Gewürze haben keine Note und bleiben drin.
+  // Fertige Gerichte (X und Y im Schlüssel) sind keine gezielte Quelle: Pizza läge nur wegen der großen Portion vorn.
+  const good = F.everydayFoods().filter(f => { if (/^bls:[XY]/.test(f.id)) return false; const s = foodScore(f, goal); return !s || s.points >= 8; });
+  const list = sources(good, key, v.per).slice(0, 20);
+  return h`${backBar()}<div class="title"><h1>${name}</h1><span class="sub-t">${key === 'p' || key === 'fib' ? 'Dein Tagesziel' : 'Referenzmenge pro Tag'}: ${amountOf(ref, unit)}</span></div><div class="stack">
+  ${items.length > 0 && t.miss[key] < items.length && h`<section class="card stack"><div class="between"><span>${dayTitle(S.day)}</span><span class="muted">${t.miss[key] > 0 && 'mind. '}${amountOf(t.sum[key], unit)} · ${nf(t.sum[key] / ref * 100)} %</span></div>${meter(t.sum[key] / ref)}</section>`}
+  <div class="seg" role="group" aria-label="Bezug">${PER.map(([k, n]) => h`<button class="${v.per === k && 'on'}" data-do="per" data-k="${k}" aria-pressed="${String(v.per === k)}">${n}</button>`)}</div>
+  ${list.length ? h`<section class="card flat">${list.map(({ f, g, v: x }) => { shown.set(f.id, f); return h`<button class="row link" data-do="food" data-id="${f.id}" ${v.per === 'portion' && h`data-g="${g}"`}><span class="txt"><span class="name">${f.name}</span><span class="s14 muted">${v.per === 'portion' ? `${f.portions?.[0]?.n || '100 g'}${f.portions?.[0] ? `, ${nf(g)} g` : ''}` : v.per === 'g' ? '100 g' : `${nf(g)} g`} · ${nf(f.n.kcal * g / 100)} kcal</span></span><span class="val">${amountOf(x, unit)}<br><span class="s14">${nf(x / ref * 100)} %</span></span></button>`; })}</section>
+  <p class="note">Aus den Grundlebensmitteln in der App ohne Fertiggerichte, mit mindestens 8 Punkten oder ohne eigene Note.</p>` : h`<p class="empty">Die Liste lädt noch.</p>`}</div>`;
+}
+
+// ---------- Wochenbericht ----------
+const weekDays = start => weekOf(start).filter(d => d <= today()).map(day => ({ day, items: entriesOf(day), goal: goalOf(day) })).filter(d => d.items.length);
+function week(v) {
+  const days = weekOf(v.start), r = weekReport(weekDays(v.start)), last = weekReport(weekDays(addDays(v.start, -7))), now = v.start === weekOf(today())[0];
+  const weights = allWeights(), tr = trend(weights), at = d => tr.filter(p => p.day <= d).at(-1), a = at(addDays(v.start, -1)), b = at(days[6]);
+  const change = a && b && b.day >= days[0] ? b.trend - a.trend : null;
+  const versus = (x, y, unit) => (last ? h`<span class="s14 muted">Vorwoche ${nf(y, unit === 'P' ? 1 : 0)}${unit === 'g' && ' g'}</span>` : null);
+  const foods = list => h`<section class="card flat">${list.map(o => h`<div class="row"><span class="txt"><span class="name">${o.name}</span><span class="s14 muted">an ${o.days} ${o.days === 1 ? 'Tag' : 'Tagen'}, zusammen ${nf(o.g)} g und ${nf(o.kcal)} kcal</span></span>${points(o.s)}</div>`)}</section>`;
+  return h`${backBar()}<div class="title"><h1>Wochenbericht</h1></div>
+  <div class="between" style="margin-bottom:12px"><button class="add" data-do="week-move" data-n="-7" aria-label="Woche davor">${icon('back')}</button><b>${xLabel(days[0])} bis ${xLabel(days[6])}</b><button class="add" data-do="week-move" data-n="7" aria-label="Woche danach" ${now && 'disabled'}>${icon('right')}</button></div>
+  ${!r ? h`<p class="empty">In dieser Woche ist nichts eingetragen.</p>` : h`<div class="stack">
+  ${now && h`<p class="note">Die Woche läuft noch. Der heutige Tag zählt schon mit.</p>`}
+  <section class="card facts">
+    <div><span>Kalorien im Schnitt</span><b>${nf(r.kcal)}</b><span class="s14 muted">Ziel ${nf(r.goal)}</span>${versus(r.kcal, last?.kcal)}</div>
+    <div><span>Protein im Schnitt</span><b>${nf(r.p)} g</b><span class="s14 muted">Ziel ${nf(r.pGoal)} g</span>${versus(r.p, last?.p, 'g')}</div>
+    <div><span>Punkte im Schnitt</span><b>${r.score === null ? '–' : nf(r.score, 1)}</b><span class="s14 muted">von 15</span>${r.score !== null && known(last?.score) && versus(r.score, last.score, 'P')}</div>
+    <div><span>Gewichtstrend</span><b>${change === null ? '–' : `${change > .05 ? '+' : change < -.05 ? '−' : '±'}${kg(Math.abs(change))} kg`}</b><span class="s14 muted">${change === null ? 'zu wenig Werte' : `jetzt ${kg(b.trend)} kg`}</span></div>
+  </section>
+  <section class="card"><dl><div class="nut"><dt>Tage eingetragen</dt><dd>${r.count} von 7</dd></div><div class="nut"><dt>Kalorien nah am Ziel (10 %)</dt><dd>${r.near} von ${r.count}</dd></div><div class="nut"><dt>Proteinziel erreicht (ab 90 %)</dt><dd>${r.protein} von ${r.count}</dd></div></dl></section>
+  ${r.best.length > 0 && h`<p class="lab">Deine besten Lebensmittel</p>${foods(r.best)}`}
+  ${r.weak.length > 0 && h`<p class="lab">Schwache Lebensmittel mit den meisten Kalorien</p>${foods(r.weak)}`}
+  <p class="lab">Davon war es zu wenig</p>
+  ${r.gaps.length ? h`<section class="card flat">${r.gaps.map(g => h`<button class="row link" data-do="nutrient" data-k="${g.key}"><span class="txt"><span class="name">${g.name}</span><span class="s14 muted">im Schnitt ${nf(g.share * 100)} % der Tagesmenge</span></span>${icon('right')}</button>`)}</section><p class="note">Tippe auf einen Nährstoff, um gute Quellen zu sehen.</p>`
+    : h`<p class="note">${r.checked > 5 ? 'Keine deutliche Lücke gefunden.' : 'Für Vitamine und Mineralstoffe fehlen zu viele Angaben. Markenprodukte nennen sie selten.'}</p>`}</div>`}`;
+}
+
+// ---------- Mitlernender Verbrauch ----------
+const allWeights = () => [...data.days.values()].filter(d => d.weight).sort((a, b) => (a.id < b.id ? -1 : 1)).map(d => ({ day: d.id, kg: d.weight }));
+function learned() {
+  const from = addDays(today(), -28), p = data.settings.profile;
+  const days = Array.from({ length: 28 }, (_, i) => addDays(from, i)).map(day => ({ day, kcal: total(entriesOf(day)).sum.kcal, goal: goalOf(day).kcal })).filter(d => d.kcal > 0);
+  const weights = allWeights().filter(w => w.day >= from && w.day <= today());
+  const r = expenditure(days, weights, p ? baseRate({ ...p, weight: weights.at(-1)?.kg || p.weight }) * p.activity : null);
+  if (r.need) return r;
+  const { goals, learned: old } = data.settings, train = days.filter(d => dayInfo(d.day).train).length / days.length;
+  const next = adjustGoals(goals, r.kcal, p?.aim || 'keep', train, p ? baseRate(p) : 1500);
+  return { ...r, next, wait: old ? Math.max(0, 7 - daysBetween(old, today())) : 0, differs: Math.abs(next.rest.kcal - goals.rest.kcal) >= 100 };
+}
+function learnedCard() {
+  const r = learned(), p = data.settings.profile;
+  if (r.need) {
+    const { days, weights, span } = r.need, list = [days > 0 && `${days} vollständige ${days === 1 ? 'Tag' : 'Tage'} mit Einträgen`, weights > 0 && `${weights} ${weights === 1 ? 'Gewichtswert' : 'Gewichtswerte'}`, !weights && span > 0 && `noch ${span} ${span === 1 ? 'Tag' : 'Tage'} Abstand zwischen erstem und letztem Gewicht`].filter(Boolean);
+    return h`<section class="card stack"><h2>Dein echter Verbrauch</h2><p class="s15 muted">Aus Essen und Gewicht rechne ich aus, wie viel du wirklich verbrauchst. Es fehlen: ${list.join(' und ')}.</p></section>`;
+  }
+  const g = data.settings.goals.rest.kcal;
+  return h`<section class="card stack"><h2>Dein echter Verbrauch</h2><div><span class="big" style="font-size:40px">${nf(r.kcal)}</span> <span class="muted">kcal am Tag, ± ${nf(r.plus)}</span></div>
+  <p class="s15 muted">Gelernt aus ${r.days} Tagen mit Einträgen und ${r.weights} Gewichtswerten der letzten 4 Wochen. Dein Gewicht ${Math.abs(r.perWeek) < .05 ? 'bleibt gleich' : `${r.perWeek > 0 ? 'steigt' : 'sinkt'} um etwa ${nf(Math.abs(r.perWeek), 1)} kg pro Woche`}.</p>
+  ${r.wait ? h`<p class="s15">Ziel vor ${7 - r.wait} ${7 - r.wait === 1 ? 'Tag' : 'Tagen'} angepasst. Den nächsten Vorschlag gibt es in ${r.wait} ${r.wait === 1 ? 'Tag' : 'Tagen'}.</p>`
+    : !r.differs ? h`<p class="s15">Dein Ziel von ${nf(g)} kcal passt dazu.</p>`
+    : h`<p class="s15">Vorschlag für „${AIMS[p?.aim || 'keep'][0]}“: Ruhetag <b>${nf(r.next.rest.kcal)}</b> statt ${nf(g)} kcal, Trainingstag <b>${nf(r.next.train.kcal)}</b> kcal. Protein und Fett bleiben gleich.</p><button class="btn soft" data-do="use-learned">Ziele anpassen</button>`}</section>`;
+}
+
+// ---------- Budgets je Mahlzeit ----------
+function shares() {
+  const s = data.settings.shares || DEFAULT_SHARES;
+  return h`${backBar()}<div class="title"><h1>Mahlzeiten</h1><span class="sub-t">Wie du deine Kalorien verteilst</span></div><form class="form" data-form="shares" novalidate><section class="card form"><div class="grid2">${MEALS.map((n, i) => h`<label class="field">${n} (%)<input name="s${i}" inputmode="numeric" value="${s[i]}" data-in="share-sum" maxlength="3" autocomplete="off"></label>`)}</div><p class="s14 muted" id="share-sum"></p></section><p class="note" id="form-error" role="alert"></p><div class="cta"><button class="btn" type="submit">Speichern</button></div></form>`;
+}
+const readShares = () => [0, 1, 2, 3].map(i => parse($(`[name=s${i}]`).value) ?? 0);
+function shareSum() {
+  $('#form-error').textContent = '';
+  const s = readShares(), sum = s.reduce((a, b) => a + b, 0), b = mealBudgets(data.settings.goals.rest.kcal, s);
+  $('#share-sum').textContent = sum === 100 ? `Am Ruhetag: ${b.map(x => nf(x)).join(', ')} kcal` : `Zusammen ${nf(sum)} %, es müssen 100 % sein.`;
+}
+
 // ---------- Verlauf ----------
 function verlauf() {
   const days = Array.from({ length: S.range }, (_, i) => addDays(today(), i - S.range + 1));
@@ -315,14 +403,15 @@ function verlauf() {
   const full = rows_.filter(r => r.count && r.d !== today()), used = full.length ? full : rows_.filter(r => r.count);
   const avg = k => used.reduce((a, r) => a + r.t[k], 0) / used.length;
   const near = used.filter(r => Math.abs(r.t.kcal - r.goal.kcal) <= r.goal.kcal * .1).length;
-  const weights = [...data.days.values()].filter(d => d.weight).sort((a, b) => (a.id < b.id ? -1 : 1)).map(d => ({ day: d.id, kg: d.weight }));
-  const tr = trend(weights), visible = tr.filter(p => p.day >= days[0] && p.day <= today());
+  const tr = trend(allWeights()), visible = tr.filter(p => p.day >= days[0] && p.day <= today());
   return h`<header class="head"><h1>Verlauf</h1></header><div class="stack">
+  <section class="card flat"><button class="row link" data-do="week"><span class="txt"><span class="name">Wochenbericht</span><span class="s14 muted">Schnitt, beste Lebensmittel und Lücken</span></span>${icon('right')}</button></section>
   <div class="seg" role="group" aria-label="Zeitraum">${[7, 30, 90].map(n => h`<button class="${S.range === n && 'on'}" data-do="range" data-n="${n}" aria-pressed="${String(S.range === n)}">${n} Tage</button>`)}</div>
   <section class="card stack"><div class="between"><h2>Kalorien</h2><span class="s14 muted" id="bar-info">${used.length ? 'Tippe auf einen Balken' : ''}</span></div>
   ${used.length ? h`${bars(rows_)}<div class="stats"><div><b>${nf(avg('kcal'))}</b><span>kcal im Schnitt</span></div><div><b>${nf(avg('p'))} g</b><span>Protein im Schnitt</span></div><div><b>${near} von ${used.length}</b><span>Tage nah am Ziel</span></div></div><p class="s14 muted">Gezählt sind Tage mit Einträgen${full.length > 0 && ', ohne heute'}. Nah am Ziel heißt höchstens 10 % Abweichung.</p>` : h`<p class="empty">Sobald du etwas einträgst, siehst du hier deine Tage.</p>`}</section>
   <section class="card stack"><div class="between"><h2>Gewicht</h2><button class="chip" data-do="weight">Eintragen</button></div>
-  ${visible.length > 1 ? h`${weightChart(visible, days)}${weightText(visible)}` : visible.length ? h`<p class="muted s15">${kg(visible[0].kg)} kg am ${dayShort(visible[0].day)}. Ab dem zweiten Wert zeichne ich eine Trendlinie.</p>` : h`<p class="empty">Trage dein Gewicht am besten morgens ein. Der Trend glättet die täglichen Schwankungen.</p>`}</section></div>`;
+  ${visible.length > 1 ? h`${weightChart(visible, days)}${weightText(visible)}` : visible.length ? h`<p class="muted s15">${kg(visible[0].kg)} kg am ${dayShort(visible[0].day)}. Ab dem zweiten Wert zeichne ich eine Trendlinie.</p>` : h`<p class="empty">Trage dein Gewicht am besten morgens ein. Der Trend glättet die täglichen Schwankungen.</p>`}</section>
+  ${learnedCard()}</div>`;
 }
 function weightText(v) {
   const a = v[0], b = v.at(-1), diff = b.trend - a.trend, n = daysBetween(a.day, b.day);
@@ -359,6 +448,7 @@ function ziele() {
   <section class="card"><div class="between" style="margin-bottom:12px"><span><span class="big" style="font-size:40px">${nf(g.kcal)}</span> <span class="muted">kcal</span></span><button class="chip" data-do="goals">Anpassen</button></div>
   ${line('Protein', `${nf(g.p)} g`, '')}${line('Kohlenhydrate', `${nf(g.c)} g`, 'c')}${line('Fett', `${nf(g.f)} g`, 'f')}${line('Ballaststoffe', `${nf(g.fib)} g`)}${line('Wasser', `${nf(s.water / 1000, 2)} l`)}</section>
   <button class="btn soft" data-do="profile">${s.profile ? 'Aus Körperdaten neu berechnen' : 'Aus Körperdaten berechnen'}</button>
+  <button class="btn soft" data-do="shares">Kalorien auf Mahlzeiten verteilen</button>
   <p class="lab">Design</p>
   <section class="card stack"><div class="styles">${STYLES.map(([k, n]) => h`<button class="${s.style === k && 'on'}" data-do="style" data-k="${k}" aria-pressed="${String(s.style === k)}"><i class="s${k}"></i>${n}</button>`)}</div>
   <div class="colors">${COLORS.map((n, i) => h`<button class="${s.color === i + 1 && 'on'}" data-do="color" data-k="${i + 1}" aria-label="${n}" aria-pressed="${String(s.color === i + 1)}"><i style="background:${['#ff8a3d', '#4aa3ff', '#3fdc7f', '#b18cff', '#ff6470'][i]}"></i></button>`)}</div></section>
@@ -440,13 +530,14 @@ async function foundEan(ean) {
 }
 
 // ---------- Zeichnen ----------
-const TABS = { heute, vorlagen, verlauf, ziele }, VIEWS = { details, meal, add, food, own, quick, template, goals, profile };
+const TABS = { heute, vorlagen, verlauf, ziele }, VIEWS = { details, meal, add, food, own, quick, template, goals, profile, nutrient, week, shares };
 function render() {
   const v = top();
-  app.className = v ? `sub${['meal', 'food', 'own', 'quick', 'template', 'goals', 'profile'].includes(v.type) ? ' has-cta' : ''}` : '';
+  app.className = v ? `sub${['meal', 'food', 'own', 'quick', 'template', 'goals', 'profile', 'shares'].includes(v.type) ? ' has-cta' : ''}` : '';
   app.innerHTML = v ? VIEWS[v.type](v) : TABS[S.tab]();
   $('#nav').innerHTML = v ? '' : h`<nav class="nav" aria-label="Hauptmenü">${[['heute', 'home', 'Heute'], ['vorlagen', 'list', 'Vorlagen'], null, ['verlauf', 'chart', 'Verlauf'], ['ziele', 'goal', 'Ziele']].map(t => (t ? h`<button class="${S.tab === t[0] && 'on'}" data-do="tab" data-tab="${t[0]}" ${S.tab === t[0] && h`aria-current="page"`}>${icon(t[1])}${t[2]}</button>` : h`<button class="scan" data-do="scan" aria-label="Strichcode scannen">${icon('scan')}</button>`))}</nav>`;
   if (v?.type === 'goals') goalSum();
+  if (v?.type === 'shares') shareSum();
 }
 const nowMeal = () => mealFor(new Date());
 
@@ -477,7 +568,7 @@ const DO = {
     return openCam(top() ? top().meal ?? nowMeal() : nowMeal());
   },
   'cam-close': closeCam,
-  food: d => openFood(findFood(d.id), top()?.meal ?? nowMeal()),
+  food: d => { const f = findFood(d.id); openFood(d.g && !f.lastG ? { ...f, lastG: Number(d.g) } : f, top()?.meal ?? nowMeal()); },
   'quick-add': async d => {
     const f = findFood(d.id), v = top(), g = startAmount(f);
     if (!known(f.n.kcal)) return openFood(f, v.meal);
@@ -545,6 +636,22 @@ const DO = {
   },
   'rename-template': async () => { const t = data.templates.get(top().id), name = await ask({ title: 'Umbenennen', ok: 'Speichern', input: { label: 'Name', value: t.name } }); if (name) { await put('templates', { ...t, name }); render(); } },
   'delete-template': async () => { const t = data.templates.get(top().id); S.stack.pop(); await del('templates', t.id); render(); toast(`${t.name} gelöscht`, 'Rückgängig', async () => { await put('templates', t); render(); }); },
+  nutrient: d => push({ type: 'nutrient', back: NUTRIENTS.find(x => x[0] === d.k)[1], k: d.k, per: 'portion', meal: top()?.meal }),
+  per: d => { top().per = d.k; const y = scrollY; render(); scrollTo(0, y); },
+  week: () => {
+    // Anfang der Woche ist die letzte interessanter als die laufende
+    const now = weekOf(today())[0], before = addDays(now, -7);
+    push({ type: 'week', back: 'Wochenbericht', start: weekDays(now).length < 3 && weekDays(before).length ? before : now });
+  },
+  'week-move': d => { const v = top(); v.start = addDays(v.start, Number(d.n)); render(); },
+  shares: () => push({ type: 'shares', back: 'Mahlzeiten' }),
+  'use-learned': async () => {
+    const r = learned(), { goals: old, learned: when } = data.settings, y = scrollY;
+    if (!r.next) return;
+    await set({ goals: r.next, goalsSet: true, learned: today() });
+    render(); scrollTo(0, y);
+    toast('Ziele angepasst', 'Rückgängig', async () => { await set({ goals: old, learned: when }); render(); scrollTo(0, y); });
+  },
   range: d => { S.range = Number(d.n); render(); },
   bar: d => { const t = total(entriesOf(d.day)).sum; $('#bar-info').textContent = `${xLabel(d.day)}: ${nf(t.kcal)} kcal, ${nf(t.p)} g Protein`; },
   'goal-tab': d => { S.goalTab = d.k; render(); },
@@ -602,6 +709,7 @@ const IN = {
   amount: el => { const v = top(), g = parse(el.value); v.g = g && g <= 5000 ? g : 0; amountChanged(v, true); },
   'copy-meal': async el => { if (!el.value) return; const day = el.value, m = Number(el.dataset.meal), items = mealItems(S.day, m); el.value = ''; await addCopies(items, day, m, `Kopiert auf ${dayShort(day)}`); },
   'goal-sum': goalSum,
+  'share-sum': shareSum,
   body: el => { const v = top(); v.p[el.name] = parse(el.value); const ok = ready(v.p); $('#suggestion').innerHTML = suggestion(ok && suggest(v.p)); $('#apply').disabled = !ok; },
   photo: async el => {
     const file = el.files[0], text = $('#cam-text');
@@ -637,6 +745,13 @@ const FORM = {
     await set({ goals: { ...data.settings.goals, [top().k]: g }, water, goalsSet: true });
     pop();
     toast('Ziele gespeichert');
+  },
+  shares: async () => {
+    const s = readShares();
+    if (s.reduce((a, b) => a + b, 0) !== 100) { $('#form-error').textContent = 'Die vier Werte müssen zusammen 100 ergeben.'; return; }
+    await set({ shares: s });
+    pop();
+    toast('Gespeichert');
   },
   ean: f => {
     const code = f.ean.value.replace(/\D/g, '');
