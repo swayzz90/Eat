@@ -54,7 +54,7 @@ C352032|Reis, gekocht|1 Portion=180|basmati jasmin weißer|
 C351032|Naturreis, gekocht|1 Portion=180|vollkornreis|
 E401000|Nudeln, roh|1 Portion=100|pasta spaghetti penne teigwaren|
 E401032|Nudeln, gekocht|1 Portion=220|pasta spaghetti penne teigwaren|
-E510000|Vollkornnudeln, roh|1 Portion=100|pasta spaghetti|
+E510000|Vollkornnudeln, roh|1 Portion=100|pasta spaghetti vollkornspaghetti vollkornpenne|
 C119232|Couscous, gekocht|1 Portion=180||
 C119132|Bulgur, gekocht|1 Portion=180||
 C118032|Quinoa, gekocht|1 Portion=180||
@@ -142,13 +142,13 @@ G211100|Spinat|1 Portion=150||
 G543100|Paprika, rot|1 Stück=150|gemüsepaprika|
 G542100|Paprika, gelb|1 Stück=150|gemüsepaprika|
 G541100|Paprika, grün|1 Stück=150|gemüsepaprika|
-G561100|Tomate|1 Stück=80;1 Cherrytomate=12|cherrytomate|
+G561100|Tomate|1 Stück=80;1 Cherrytomate=12|cherrytomate kirschtomate kirschtomaten cherrytomaten|
 G520100|Gurke|1 halbe=200;1 ganze=400|salatgurke|
 G620100|Karotte|1 Stück=80|möhre mohrrübe wurzel|
 G582100|Zucchini|1 Stück=200||
 G311100|Blumenkohl|1 Portion=200||
 G480100|Zwiebel|1 Stück=80||
-G490100|Knoblauch|1 Zehe=3||
+G490100|Knoblauch|1 Zehe=3|knoblauchzehe|
 G470100|Lauch|1 Stange=200|porree|
 G450100|Spargel|1 Portion=250||
 G510100|Aubergine|1 Stück=250||
@@ -232,3 +232,48 @@ F603600|Orangensaft|1 Glas=200|saft|
 P163000|Pils|1 Flasche=330;1 halber Liter=500|bier|
 P151100|Weizenbier|1 halber Liter=500|bier hefeweizen|
 P2A3000|Rotwein, trocken|1 Glas=150|wein|
+# Zutaten zum Kochen
+H725100|Linsen, getrocknet|1 Portion=70|tellerlinsen berglinsen roh|
+H730000|Rote Linsen, getrocknet|1 Portion=70|linse roh|
+H720902|Kichererbsen, Dose|1 Dose=240|abgetropft|
+H742902|Kidneybohnen, Dose|1 Dose=250|abgetropft bohnen|
+G570902|Mais, Dose|1 kleine Dose=140;1 große Dose=285|zuckermais abgetropft|
+T121902|Thunfisch, Dose im eigenen Saft|1 Dose=130|abgetropft|
+G568900|Dosentomaten|1 Dose=400|tomaten dose gehackte geschälte stückige|
+R161200|Passierte Tomaten|1 Packung=500|passata tomatenpüree|
+H154000|Kokosmilch|1 Dose=400;1 Esslöffel=15||
+S713000|Kakaopulver|1 Esslöffel=8;1 Teelöffel=3|backkakao ungesüßt|
+K420100|Süßkartoffel, roh|1 Stück=250|batate|
+G581000|Hokkaido-Kürbis|1 Portion=200||
+B783012|Tortilla-Wrap|1 Stück=62|weizentortilla fladen|
+C118000|Quinoa, roh|1 Portion=65||
+C119100|Bulgur, roh|1 Portion=65||
+C119200|Couscous, roh|1 Portion=65||
+C351000|Naturreis, roh|1 Portion=75|vollkornreis|
+C234000|Dinkelmehl|1 Esslöffel=10|mehl 630|
+C238000|Dinkelgrieß|1 Esslöffel=12|grieß|
+C214100|Weizenmehl|1 Esslöffel=10|mehl 405|
+C211000|Weizenvollkornmehl|1 Esslöffel=10|mehl vollkorn|
+S111000|Zucker|1 Teelöffel=5;1 Esslöffel=13|haushaltszucker|
+S151100|Ahornsirup|1 Esslöffel=20||
+R211200|Ingwer|1 Stück=10|ingwerwurzel|
+G250100|Petersilie|1 Esslöffel=4;1 Bund=30|kräuter|
+G061000|Basilikum|1 Handvoll=10|kräuter|
+G081100|Schnittlauch|1 Esslöffel=4;1 Bund=25|kräuter|
+G482100|Frühlingszwiebel|1 Stück=25|lauchzwiebel|
+G660100|Knollensellerie|1 Portion=100|sellerie|
+G220100|Staudensellerie|1 Stange=60|bleichsellerie|
+F092100|Beerenmischung|1 Portion=150|beeren tk tiefgekühlt|
+H420100|Sesam|1 Esslöffel=10||
+Q901000|Tahin|1 Esslöffel=15|sesammus sesampaste|
+H510802|Oliven, grün|1 Stück=4||
+G750100|Edamame|1 Portion=100|sojabohnen|
+R821000|Gemüsebrühe, Pulver|1 Teelöffel=5|brühe brühwürfel|
+R125000|Balsamico-Essig|1 Esslöffel=15|aceto|
+R121000|Weinessig|1 Esslöffel=15|essig|
+G554100|Chilischote, rot|1 Stück=10|chili peperoni|
+R421100|Backpulver|1 Päckchen=15;1 Teelöffel=4||
+S114000|Vanillezucker|1 Päckchen=8||
+G520802|Gewürzgurke|1 Stück=40|essiggurke saure gurke|
+H765000|Sojagranulat|1 Portion=40|sojaschnetzel sojahack veganes hack|
+R114000|Salz|1 Teelöffel=5;1 Prise=0.5|jodsalz speisesalz|

@@ -187,6 +187,23 @@ button.mic{width:100%;text-align:left}
 .facts div{display:flex;flex-direction:column;gap:2px;font-size:14px;color:var(--ash)}
 .facts b{font-size:27px;line-height:1.15;font-weight:700;letter-spacing:-.02em;color:var(--ink)}
 
+/* Rezepte */
+.plan{color:var(--at)}
+.stepper{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.steps{list-style:none;counter-reset:s;margin-top:10px;display:flex;flex-direction:column;gap:12px}
+.steps li{counter-increment:s;padding-left:34px;position:relative}
+.steps li::before{content:counter(s);position:absolute;left:0;top:-1px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--btn);color:var(--btn-ink)}
+.field textarea{width:100%;border-radius:14px;border:1px solid var(--line);background:var(--btn);color:var(--ink);padding:12px 14px;font:17px/1.4 var(--ui);resize:vertical;-webkit-appearance:none;appearance:none}
+html.light .field textarea{background:rgba(255,255,255,.9)}
+.field ::placeholder{color:var(--ash);opacity:.8}
+.ing label{display:flex;align-items:center;gap:5px;color:var(--ash);font-size:15px}
+.ing input{width:72px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--btn);padding:0 10px;text-align:right;font-size:17px;-webkit-appearance:none;appearance:none}
+html.light .ing input{background:rgba(255,255,255,.9)}
+.ing .name{font-size:16px;-webkit-hyphens:auto;hyphens:auto}
+.box{width:26px;height:26px;border-radius:9px;border:2px solid var(--track);display:grid;place-items:center;flex:none}
+.done .box{background:var(--ac);border-color:var(--ac);color:var(--on)}.done .box svg{width:18px;height:18px;stroke-width:2.6}
+.done .name{text-decoration:line-through;color:var(--ash)}
+
 /* Verlauf */
 .chart{width:100%;display:block;overflow:visible;touch-action:pan-y}
 .chart text{font:500 11px var(--ui);fill:var(--ash)}
@@ -248,4 +265,5 @@ a{color:var(--at)}
   .row .s14{font-size:13px}.row .main{gap:10px}
   .stats{gap:8px}.stats b{font-size:17px}
   .grid2{align-items:end}
+  .stepper{gap:6px}.btn.soft,.btn.danger{font-size:15px;padding:8px 10px}
 }

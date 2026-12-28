@@ -26,6 +26,7 @@ const fromBls = b => ({
   // Q = Fette und Öle, R = Gewürze, Soßen und Zutaten
   ...(/^[QR]/.test(b.code) ? { noScore: true } : {}),
 });
+export const byCode = code => { const b = bls.find(x => x.code === code); return b ? withSaved(b) : null; };
 export const bakery = () => bls.filter(b => b.group === 'back').sort((a, b) => a.order - b.order).map(withSaved);
 // Hat man ein Lebensmittel schon benutzt, gilt die gespeicherte Fassung (mit letzter Menge und Favorit).
 const withSaved = b => data.foods.get('bls:' + b.code) || fromBls(b);
@@ -42,11 +43,13 @@ function rank(text, head, query) {
 
 export const everydayFoods = () => everyday().map(withSaved);
 
+export const matches = (q, text) => { const t = ' ' + words(text).join(' '); return words(q).every(w => t.includes(w)); };
 export function searchLocal(q, limit = 40) {
   const query = words(q);
   if (!query.length) return [];
   const hits = [];
   for (const f of data.foods.values()) {
+    if (f.src === 'rec') continue;               // Rezepte haben eine eigene Suche
     const r = rank(' ' + words(`${f.name} ${f.brand || ''} ${f.full || ''}`).join(' '), words(f.name).join(' '), query);
     if (r >= 0) hits.push([r + 20 + Math.min(5, f.used || 0), f]);
   }
