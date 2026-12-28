@@ -10,7 +10,7 @@ import { KINDS, kindOf, burn, parseSteps, parsePlan, guessMinutes } from './move
 import { startCamera, readPhoto, validEan } from './scan.js';
 import { h, icon, nf, gf, kg, parse, ring, meter, toast, ask } from './ui.js';
 
-export const VERSION = '1.3.0';
+export const VERSION = '1.4.0';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const MEAL_ICONS = ['cup', 'fork', 'bowl', 'apple'];
@@ -53,6 +53,8 @@ const dayTitle = day => {
 const dayShort = day => dayDate(day).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
 const mealItems = (day, meal) => entriesOf(day).filter(e => e.meal === meal);
 
+const gear = () => h`<button class="pill round" data-do="settings" aria-label="Einstellungen">${icon('gear')}</button>`;
+
 // ---------- Heute ----------
 function heute() {
   const goal = goalOf(S.day), entries = entriesOf(S.day), t = total(entries).sum, info = dayInfo(S.day), set_ = data.settings;
@@ -60,7 +62,7 @@ function heute() {
   const water = info.water || 0, mv = moveOf(S.day);
   const macro = (name, k, cls) => h`<div class="macro"><span>${name}</span><span><b>${nf(t[k])}</b> / ${nf(goal[k])} g</span>${meter(t[k] / goal[k], cls)}</div>`;
   return h`
-  <header class="head"><h1>${dayTitle(S.day)}</h1><label class="date">${dayShort(S.day)}${icon('cal')}<input type="date" value="${S.day}" data-in="day" aria-label="Tag wählen"></label></header>
+  <header class="head"><h1>${dayTitle(S.day)}</h1><div class="tools"><label class="date">${dayDate(S.day).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}${icon('cal')}<input type="date" value="${S.day}" data-in="day" aria-label="Tag wählen"></label>${gear()}</div></header>
   <div class="week" id="week" role="group" aria-label="Woche">${weekOf(S.day).map(d => {
     const g = goalOf(d), k = total(entriesOf(d)).sum.kcal, date = dayDate(d);
     return h`<button class="wd ${d === S.day && 'on'} ${d === today() && 'today'}" data-do="day" data-day="${d}" aria-pressed="${String(d === S.day)}" aria-label="${date.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}"><span>${date.toLocaleDateString('de-DE', { weekday: 'short' }).slice(0, 2)}</span>${ring(k / g.kcal, 40, 3.5, h`<b>${date.getDate()}</b>`)}</button>`;
@@ -149,7 +151,7 @@ function meal(v) {
 // ---------- Eintragen ----------
 const LISTS = [['recent', 'Zuletzt'], ['fav', 'Favoriten'], ['back', 'Backwaren'], ['templates', 'Vorlagen'], ['own', 'Eigene'], ['nutrients', 'Nährstoffe']];
 function add(v) {
-  return h`${backBar()}<div class="title"><h1>${v.pick ? 'Zutat wählen' : MEALS[v.meal]}</h1></div>
+  return h`${backBar()}<div class="title"><h1>${v.pick ? (v.pick.template ? 'Lebensmittel wählen' : 'Zutat wählen') : MEALS[v.meal]}</h1></div>
   <form class="search" data-form="online"><label>${icon('search')}<input type="search" value="${v.q}" data-in="q" placeholder="Lebensmittel suchen" aria-label="Lebensmittel suchen" autocomplete="off" autocorrect="off" enterkeyhint="search"></label><button class="add" type="button" data-do="scan" aria-label="Strichcode scannen">${icon('scan')}</button></form>
   <div id="results">${results(v)}</div>`;
 }
@@ -209,7 +211,7 @@ function food(v) {
   ${f.src === 'rec' ? R.byId(f.id) && h`<button class="btn soft" data-do="recipe" data-id="${f.id}">Rezept ansehen</button>` : h`<button class="btn soft" data-do="fix">${f.src === 'own' ? 'Bearbeiten' : 'Werte korrigieren'}</button>`}
   </div><div class="cta">${v.entry && h`<button class="btn danger" data-do="remove" aria-label="Eintrag löschen">${icon('trash')}</button>`}<button class="btn" id="save" data-do="save" ${!ready && 'disabled'}>${saveLabel(v)}</button></div>`;
 }
-const saveLabel = v => (!known(v.food.n.kcal) ? 'Erst Kalorien ergänzen' : v.pick ? 'Zum Rezept hinzufügen' : v.entry ? 'Speichern' : `${TO_MEAL[v.meal]} hinzufügen`);
+const saveLabel = v => (!known(v.food.n.kcal) ? 'Erst Kalorien ergänzen' : v.pick ? (v.pick.template ? 'Zur Vorlage hinzufügen' : 'Zum Rezept hinzufügen') : v.entry ? 'Speichern' : `${TO_MEAL[v.meal]} hinzufügen`);
 const mealSeg = m => h`<div class="seg" role="group" aria-label="Mahlzeit">${MEALS_SHORT.map((n, i) => h`<button class="${i === m && 'on'}" data-do="set-meal" data-meal="${i}" aria-pressed="${String(i === m)}">${n}</button>`)}</div>`;
 const portionChips = v => h`${(v.food.portions || []).map(p => h`<button class="chip ${v.g === p.g && 'on'}" data-do="portion" data-g="${p.g}">${p.n} (${nf(p.g, 1)} ${v.food.unit || 'g'})</button>`)}<button class="chip ${v.g === 100 && 'on'}" data-do="portion" data-g="100">100 ${v.food.unit || 'g'}</button>`;
 const foodNut = v => { const t = total([{ n: v.food.n, g: v.g || 0 }]); return nutrients(t.sum, t.miss, 1); };
@@ -302,7 +304,7 @@ async function saveQuick(form, v) {
 // ---------- Vorlagen ----------
 function templateRows() {
   const list = [...data.templates.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
-  if (!list.length) return h`<p class="empty">Noch keine Vorlagen. Öffne eine Mahlzeit und tippe auf „Als Vorlage speichern“.</p>`;
+  if (!list.length) return h`<p class="empty">Noch keine Vorlagen. Leg unter „Rezepte, Vorlagen“ mit „Neu“ eine an oder speichere eine Mahlzeit als Vorlage.</p>`;
   return h`<section class="card flat">${list.map(t => { const s = total(t.items).sum; return h`<div class="row"><button class="main" data-do="template" data-id="${t.id}"><span class="txt"><span class="name">${t.name}</span><span class="s14 muted">${nf(s.kcal)} kcal · ${nf(s.p)} g Protein</span></span></button>${points(score(t.items, goalOf(S.day)))}<button class="add" data-do="use-template" data-id="${t.id}" aria-label="${t.name} eintragen">${icon('plus')}</button></div>`; })}</section>`;
 }
 const vorlagen = () => h`<div class="stack"><p class="note">Mahlzeiten, die du öfter isst, mit einem Tipp eintragen.</p>${templateRows()}</div>`;
@@ -312,9 +314,20 @@ function template(v) {
   <section class="card flat">${t.items.map(i => h`<div class="row"><span class="txt"><span class="name">${i.name}</span><span class="s14 muted">${i.quick ? 'Schnelleintrag' : `${nf(i.g, 1)} ${i.unit || 'g'}`}</span></span><span class="val">${nf(i.n.kcal * i.g / 100)} kcal</span></div>`)}</section>
   <section class="card">${nutrients(s.sum, s.miss, s.count)}</section>
   <p class="lab">Zu welcher Mahlzeit?</p>${mealSeg(v.meal)}
-  <div class="grid2"><button class="btn soft" data-do="rename-template">Umbenennen</button><button class="btn danger" data-do="delete-template">Löschen</button></div></div>
+  <div class="grid2"><button class="btn soft" data-do="template-edit">Bearbeiten</button><button class="btn danger" data-do="delete-template">Löschen</button></div></div>
   <div class="cta"><button class="btn" data-do="use-template" data-id="${t.id}" data-meal="${v.meal}">${TO_MEAL[v.meal]} hinzufügen</button></div>`;
 }
+// Vorlage anlegen oder ändern. Lebensmittel kommen über dieselbe Suche wie Rezeptzutaten dazu.
+function templateForm(v) {
+  const r = v.r;
+  return h`${backBar()}<div class="title"><h1>${r.id ? 'Vorlage ändern' : 'Neue Vorlage'}</h1></div><form class="form" data-form="template" novalidate>
+  <section class="card form"><label class="field">Name<input data-in="draft" name="name" value="${r.name}" placeholder="Mein Frühstück" maxlength="60" autocomplete="off"></label></section>
+  <section class="card form"><h2>Lebensmittel</h2>${r.items.length ? h`<div>${r.items.map((i, k) => h`<div class="row ing"><span class="txt name">${i.name}</span>${i.quick ? h`<span class="val">${nf(i.n.kcal * i.g / 100)} kcal</span>` : h`<label><input data-in="draft-g" data-i="${k}" inputmode="decimal" value="${nf(i.g, 1).replace('.', '')}" maxlength="6" aria-label="Menge ${i.name}" autocomplete="off">${i.unit || 'g'}</label>`}<button class="add" type="button" data-do="draft-del" data-i="${k}" aria-label="${i.name} entfernen">${icon('close')}</button></div>`)}</div>` : h`<p class="muted s15">Such alles zusammen, was du zu dieser Mahlzeit isst.</p>`}
+  <button class="btn soft" type="button" data-do="draft-add">Lebensmittel hinzufügen</button></section>
+  <div id="draft-sum">${draftSum(r)}</div>
+  <p class="note" id="form-error" role="alert"></p><div class="cta"><button class="btn" type="submit">Speichern</button></div></form>`;
+}
+
 const copies = (items, day, meal_) => items.map((i, k) => { const { id, ...rest } = i; return { ...rest, id: newId(), day, meal: meal_, t: Date.now() + k }; });
 async function addCopies(items, day, meal_, text) {
   const list = copies(items, day, meal_);
@@ -326,7 +339,7 @@ async function addCopies(items, day, meal_, text) {
 // ---------- Rezepte ----------
 const openPlans = (day, meal_) => [...data.plan.values()].filter(p => p.day === day && p.meal === meal_ && !entriesOf(day).some(e => e.foodId === p.recipe));
 function rezepte() {
-  return h`<header class="head"><h1>Rezepte</h1>${S.recTab === 'list' && h`<button class="chip" data-do="recipe-new">${icon('plus')}Neu</button>`}</header>
+  return h`<header class="head"><h1>Rezepte</h1><div class="tools">${S.recTab !== 'plan' && h`<button class="chip" data-do="${S.recTab === 'list' ? 'recipe-new' : 'template-new'}" aria-label="${S.recTab === 'list' ? 'Neues Rezept' : 'Neue Vorlage'}">${icon('plus')}Neu</button>`}${gear()}</div></header>
   <div class="seg" role="group" aria-label="Bereich" style="margin-bottom:12px">${[['list', 'Rezepte'], ['plan', 'Woche'], ['templates', 'Vorlagen']].map(([k, n]) => h`<button class="${S.recTab === k && 'on'}" data-do="rec-tab" data-k="${k}" aria-pressed="${String(S.recTab === k)}">${n}</button>`)}</div>
   ${S.recTab === 'list' ? recipeSearch(S) : S.recTab === 'plan' ? planWeek() : vorlagen()}`;
 }
@@ -377,6 +390,11 @@ function recipeForm(v) {
   <p class="note" id="form-error" role="alert"></p><div class="cta"><button class="btn" type="submit">Speichern</button></div></form>`;
 }
 function draftSum(r) {
+  if (r.template) {
+    if (!r.items.length) return '';
+    const t = total(r.items).sum;
+    return h`<section class="card between"><span><b>${nf(t.kcal)} kcal</b><br><span class="s14 muted">zusammen, ${nf(t.p)} g Protein, ${nf(t.c)} g Kohlenh., ${nf(t.f)} g Fett</span></span>${points(score(r.items, goalOf(S.day)))}</section>`;
+  }
   if (!r.items.length || !(r.portions > 0)) return '';
   const p = R.perPortion(r), s = score(r.items, goalOf(S.day));
   return h`<section class="card between"><span><b>${nf(p.kcal)} kcal</b><br><span class="s14 muted">pro Portion, ${nf(p.p)} g Protein, ${nf(p.c)} g Kohlenh., ${nf(p.f)} g Fett</span></span>${points(s)}</section>`;
@@ -607,7 +625,7 @@ function verlauf() {
   const avg = k => used.reduce((a, r) => a + r.t[k], 0) / used.length;
   const near = used.filter(r => Math.abs(r.t.kcal - r.goal.kcal) <= r.goal.kcal * .1).length;
   const tr = trend(allWeights()), visible = tr.filter(p => p.day >= days[0] && p.day <= today());
-  return h`<header class="head"><h1>Verlauf</h1></header><div class="stack">
+  return h`<header class="head"><h1>Verlauf</h1>${gear()}</header><div class="stack">
   <section class="card flat"><button class="row link" data-do="week"><span class="txt"><span class="name">Wochenbericht</span><span class="s14 muted">Schnitt, beste Lebensmittel und Lücken</span></span>${icon('right')}</button></section>
   <div class="seg" role="group" aria-label="Zeitraum">${[7, 30, 90].map(n => h`<button class="${S.range === n && 'on'}" data-do="range" data-n="${n}" aria-pressed="${String(S.range === n)}">${n} Tage</button>`)}</div>
   <section class="card stack"><div class="between"><h2>Kalorien</h2><span class="s14 muted" id="bar-info">${used.length ? 'Tippe auf einen Balken' : ''}</span></div>
@@ -646,21 +664,30 @@ function weightChart(v, days) {
 // ---------- Ziele und Einstellungen ----------
 function ziele() {
   const s = data.settings, g = s.goals[S.goalTab], line = (n, v, cls) => h`<div class="nut">${cls !== undefined && h`<i class="${cls}"></i>`}<dt>${n}</dt><dd>${v}</dd></div>`;
-  return h`<header class="head"><h1>Ziele</h1></header><div class="stack">
+  return h`<header class="head"><h1>Ziele</h1>${gear()}</header><div class="stack">
   <div class="seg" role="group" aria-label="Tagesart"><button class="${S.goalTab === 'rest' && 'on'}" data-do="goal-tab" data-k="rest" aria-pressed="${String(S.goalTab === 'rest')}">Ruhetag</button><button class="${S.goalTab === 'train' && 'on'}" data-do="goal-tab" data-k="train" aria-pressed="${String(S.goalTab === 'train')}">Trainingstag</button></div>
   <section class="card"><div class="between" style="margin-bottom:12px"><span><span class="big" style="font-size:40px">${nf(g.kcal)}</span> <span class="muted">kcal</span></span><button class="chip" data-do="goals">Anpassen</button></div>
   ${line('Protein', `${nf(g.p)} g`, '')}${line('Kohlenhydrate', `${nf(g.c)} g`, 'c')}${line('Fett', `${nf(g.f)} g`, 'f')}${line('Ballaststoffe', `${nf(g.fib)} g`)}${line('Wasser', `${nf(s.water / 1000, 2)} l`)}</section>
   <p class="note">${S.goalTab === 'train' ? 'Gilt für pauschale Trainingstage. Trägst du ein Training mit Dauer ein, zählt stattdessen der geschätzte Verbrauch.' : 'Trainings und Aktivitäten kommen an dem Tag oben drauf.'}</p>
   <button class="btn soft" data-do="profile">${s.profile ? 'Aus Körperdaten neu berechnen' : 'Aus Körperdaten berechnen'}</button>
   <button class="btn soft" data-do="shares">Kalorien auf Mahlzeiten verteilen</button>
+  </div>`;
+}
+function settings() {
+  const s = data.settings, out = (url, text) => h`<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
+  return h`${backBar()}<div class="title"><h1>Einstellungen</h1></div><div class="stack">
   <p class="lab">Design</p>
   <section class="card stack"><div class="styles">${STYLES.map(([k, n]) => h`<button class="${s.style === k && 'on'}" data-do="style" data-k="${k}" aria-pressed="${String(s.style === k)}"><i class="s${k}"></i>${n}</button>`)}</div>
   <div class="colors">${COLORS.map((n, i) => h`<button class="${s.color === i + 1 && 'on'}" data-do="color" data-k="${i + 1}" aria-label="${n}" aria-pressed="${String(s.color === i + 1)}"><i style="background:${['#ff8a3d', '#4aa3ff', '#3fdc7f', '#b18cff', '#ff6470'][i]}"></i></button>`)}</div></section>
   <p class="lab">Backup</p>
   <section class="card stack"><p class="s15 muted">Deine Daten liegen nur auf diesem Gerät. Wenn du die App löschst, sind sie weg. Speichere deshalb ab und zu eine Datei, zum Beispiel in iCloud Drive.</p><p class="s15">${s.lastBackup ? `Letztes Backup: ${new Date(s.lastBackup).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Noch kein Backup'}</p>
   <div class="grid2"><button class="btn soft" data-do="backup">Sichern</button><label class="btn soft" style="position:relative">Einspielen<input type="file" accept="application/json,.json" data-in="restore" style="position:absolute;inset:0;opacity:0;width:100%;height:100%" aria-label="Backup-Datei wählen"></label></div></section>
+  <p class="lab">Kamera zum Scannen</p>
+  <section class="card stack s14 muted"><p>Das iPhone fragt bei einer App vom Home-Bildschirm nach jedem neuen Öffnen wieder nach der Kamera. Die App selbst kann das nicht abstellen.</p><p>Du kannst es in den iPhone-Einstellungen versuchen: „Apps“, „Safari“, „Kamera“, „Erlauben“. Dann dürfen aber alle Websites in Safari die Kamera ohne Rückfrage nutzen.</p></section>
   <p class="lab">Über die App</p>
-  <section class="card stack s14 muted"><p>Grundlebensmittel: Max Rubner-Institut (2025), <a href="https://blsdb.de" target="_blank" rel="noopener">Bundeslebensmittelschlüssel 4.0</a>, Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>. Auswahl gerundet, Alltagsnamen und Portionen ergänzt.</p><p>Markenprodukte: <a href="https://de.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>, Lizenz <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>. Ohne Gewähr.</p><p>Die Punkte von 1 bis 15 sind ein eigenes Modell für deine Ziele, keine medizinische Bewertung.</p><p>Version ${VERSION}</p></section></div>`;
+  <section class="card stack s14 muted"><p>Eat zählt Kalorien und Nährwerte, kostenlos und ohne Konto. Alles, was du einträgst, bleibt auf diesem Gerät. Nur wenn du Markenprodukte suchst oder scannst, fragt die App bei Open Food Facts nach.</p><p>Die Punkte von 1 bis 15 und der Verbrauch beim Sport sind Schätzungen, keine medizinische Bewertung.</p><p>Version ${VERSION} · ${out('https://github.com/swayzz90/Eat', 'Quelltext')}</p></section>
+  <p class="lab">Quellen und Lizenzen</p>
+  <section class="card stack s14 muted"><p>Grundlebensmittel: Max Rubner-Institut (2025), ${out('https://blsdb.de', 'Bundeslebensmittelschlüssel 4.0')}, Lizenz ${out('https://creativecommons.org/licenses/by/4.0/deed.de', 'CC BY 4.0')}. Auswahl gerundet, Alltagsnamen und Portionen ergänzt.</p><p>Markenprodukte: ${out('https://de.openfoodfacts.org', 'Open Food Facts')}, Lizenz ${out('https://opendatacommons.org/licenses/odbl/1-0/', 'ODbL')}. Ohne Gewähr.</p><p>Verbrauch beim Sport: ${out('https://pacompendium.com', 'Compendium of Physical Activities')} 2024.</p><p>Strichcode-Leser: ${out('https://github.com/Sec-ant/zxing-wasm', 'zxing-wasm')}, Lizenz MIT.</p></section></div>`;
 }
 function goals(v) {
   const g = data.settings.goals[v.k], f = (k, n) => h`<label class="field">${n}<input name="${k}" inputmode="numeric" value="${g[k]}" data-in="goal-sum" maxlength="5" autocomplete="off"></label>`;
@@ -734,11 +761,13 @@ async function foundEan(ean) {
 }
 
 // ---------- Zeichnen ----------
-const TABS = { heute, rezepte, verlauf, ziele }, VIEWS = { details, meal, add, food, own, quick, template, goals, profile, nutrient, week, shares, recipe, recipeForm, paste, planPick, schedule, shop, move, moveForm, workoutForm, planPaste, steps: stepsForm };
+const TABS = { heute, rezepte, verlauf, ziele }, VIEWS = { details, meal, add, food, own, quick, template, goals, profile, nutrient, week, shares, recipe, recipeForm, paste, planPick, schedule, shop, move, moveForm, workoutForm, planPaste, steps: stepsForm, settings, templateForm };
 function render() {
   const v = top();
-  app.className = v ? `sub${['meal', 'food', 'own', 'quick', 'template', 'goals', 'profile', 'shares', 'recipe', 'recipeForm', 'paste', 'schedule', 'moveForm', 'workoutForm', 'planPaste', 'steps'].includes(v.type) ? ' has-cta' : ''}` : '';
+  app.className = v ? `sub${['meal', 'food', 'own', 'quick', 'template', 'goals', 'profile', 'shares', 'recipe', 'recipeForm', 'paste', 'schedule', 'moveForm', 'workoutForm', 'planPaste', 'steps', 'templateForm'].includes(v.type) ? ' has-cta' : ''}` : '';
   app.innerHTML = v ? VIEWS[v.type](v) : TABS[S.tab]();
+  // Auf Unterseiten gehört waagerechtes Wischen der App, sonst bricht das iPhone die Geste ab
+  document.documentElement.classList.toggle('subpage', !!v);
   $('#nav').innerHTML = v ? '' : h`<nav class="nav" aria-label="Hauptmenü">${[['heute', 'home', 'Heute'], ['rezepte', 'book', 'Rezepte'], null, ['verlauf', 'chart', 'Verlauf'], ['ziele', 'goal', 'Ziele']].map(t => (t ? h`<button class="${S.tab === t[0] && 'on'}" data-do="tab" data-tab="${t[0]}" ${S.tab === t[0] && h`aria-current="page"`}>${icon(t[1])}${t[2]}</button>` : h`<button class="scan" data-do="scan" aria-label="Strichcode scannen">${icon('scan')}</button>`))}</nav>`;
   if (v?.type === 'goals') goalSum();
   if (v?.type === 'shares') shareSum();
@@ -748,6 +777,7 @@ const nowMeal = () => mealFor(new Date());
 // ---------- Aktionen ----------
 const DO = {
   back: () => pop(),
+  settings: () => push({ type: 'settings', back: 'Einstellungen' }),
   tab: d => { S.tab = d.tab; if (d.tab === 'heute') S.day = today(); render(); scrollTo(0, 0); },
   day: d => { S.day = d.day; render(); },
   details: () => push({ type: 'details', back: 'Nährwerte' }),
@@ -877,7 +907,8 @@ const DO = {
     home(day);
     await addCopies(t.items, day, m, `${t.name}: ${TO_MEAL[m].replace(/^Zu/, 'zu')} hinzugefügt`);
   },
-  'rename-template': async () => { const t = data.templates.get(top().id), name = await ask({ title: 'Umbenennen', ok: 'Speichern', input: { label: 'Name', value: t.name } }); if (name) { await put('templates', { ...t, name }); render(); } },
+  'template-new': () => push({ type: 'templateForm', back: 'Vorlage', r: { template: true, name: '', items: [] } }),
+  'template-edit': () => { const t = data.templates.get(top().id); push({ type: 'templateForm', back: 'Vorlage', r: { template: true, id: t.id, name: t.name, items: t.items.map(i => ({ ...i })) } }); },
   'delete-template': async () => { const t = data.templates.get(top().id); S.stack.pop(); await del('templates', t.id); render(); toast(`${t.name} gelöscht`, 'Rückgängig', async () => { await put('templates', t); render(); }); },
   // Rezepte
   'rec-tab': d => { S.recTab = d.k; render(); },
@@ -974,7 +1005,7 @@ const DO = {
 };
 function addIngredient(r, f, g) {
   r.items.push(R.itemOf(f, g));
-  while (top().type !== 'recipeForm') S.stack.pop();
+  while (!['recipeForm', 'templateForm'].includes(top().type)) S.stack.pop();
   render();
   scrollTo(0, top().scroll || 0);
   toast(`${f.name} hinzugefügt`);
@@ -1082,6 +1113,15 @@ const FORM = {
   own: f => saveOwn(f, top()),
   quick: f => saveQuick(f, top()),
   recipe: () => saveRecipe(top()),
+  template: async () => {
+    const { r } = top(), fail = t => { $('#form-error').textContent = t; };
+    if (!r.name.trim()) return fail('Bitte gib einen Namen ein.');
+    if (!r.items.length) return fail('Bitte füge mindestens ein Lebensmittel hinzu.');
+    if (r.items.some(i => !(i.g > 0))) return fail('Bei einem Lebensmittel fehlt die Menge.');
+    await put('templates', { id: r.id || newId(), name: r.name.trim(), items: r.items });
+    pop();
+    toast('Vorlage gespeichert');
+  },
   move: async () => {
     const { m } = top(), fail = t => { $('#form-error').textContent = t; };
     if (!(m.min > 0 && m.min <= 720)) return fail('Bitte gib eine Dauer zwischen 1 und 720 Minuten ein.');
@@ -1153,7 +1193,6 @@ document.addEventListener('touchend', e => {
 let swipe = null;
 function slide(x, ease) {
   const cam = $('.cam'), cta = $('.cta');
-  document.documentElement.classList.toggle('swiping', x > 0);
   for (const [el, prop] of cam ? [[cam, 'translate']] : [[app, 'left'], [cta, 'translate']]) {
     if (!el) continue;
     el.style.transition = ease ? `${prop} .18s ease-out` : '';
@@ -1162,31 +1201,33 @@ function slide(x, ease) {
 }
 document.addEventListener('touchstart', e => {
   const t = e.touches[0];
-  swipe = e.touches.length === 1 && t.clientX <= 30 && (S.stack.length || $('.cam')) && !$('#ask').open ? { x: t.clientX, y: t.clientY, time: e.timeStamp, dx: 0, on: false } : null;
+  swipe = e.touches.length === 1 && t.clientX <= 30 && (S.stack.length || $('.cam')) && !$('#ask').open ? { x: t.clientX, y: t.clientY, dx: 0, speed: 0, time: e.timeStamp, on: false } : null;
 }, { passive: true });
 document.addEventListener('touchmove', e => {
   if (!swipe) return;
   const dx = e.touches[0].clientX - swipe.x, dy = Math.abs(e.touches[0].clientY - swipe.y);
-  if (!swipe.on) {
-    if (dy > 10 && dy > dx) swipe = null;             // senkrecht, also normales Scrollen
-    else if (dx > 10) swipe.on = true;
-  }
-  if (!swipe?.on) return;
-  e.preventDefault();
-  swipe.dx = Math.max(0, dx);
-  slide(swipe.dx);
+  if (!swipe.on && dy > 10 && dy > dx) { swipe = null; return; }          // senkrecht, also normales Scrollen
+  // Die Geste sofort beanspruchen. Wartet man damit, scrollt das iPhone selbst und meldet nur noch einen Abbruch.
+  if (dx > 0 && dx >= dy && e.cancelable) e.preventDefault();
+  if (dx > 10) swipe.on = true;
+  if (!swipe.on) return;
+  const now = Math.max(0, dx);
+  swipe.speed = (now - swipe.dx) / Math.max(1, e.timeStamp - swipe.time);
+  swipe.dx = now;
+  swipe.time = e.timeStamp;
+  slide(now);
 }, { passive: false });
-function swipeEnd(e) {
+function swipeEnd() {
   const s = swipe;
   swipe = null;
   if (!s?.on) return;
-  // Weit genug gezogen oder kurz und schnell geschnippt
-  const go = e.type === 'touchend' && (s.dx > innerWidth * .35 || (s.dx > 50 && s.dx / (e.timeStamp - s.time) > .4));
+  // Ein Viertel der Breite reicht, oder ein kurzer Schnipser. Auch ein Abbruch durch das System zählt.
+  const go = s.dx > Math.min(90, innerWidth * .25) || (s.dx > 30 && s.speed > .3);
   slide(go ? innerWidth : 0, true);
   setTimeout(() => {
-    if (!go) return slide(0);
     const cam = $('.cam');
     slide(0);
+    if (!go) return;
     if (cam) closeCam(); else if (S.stack.length) pop();
   }, 180);
 }
