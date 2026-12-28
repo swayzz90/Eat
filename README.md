@@ -12,7 +12,7 @@ Kalorien und Nährwerte zählen, kostenlos und ohne Konto. Alle Daten bleiben au
 ## Auf dem iPhone installieren
 
 1. In den Einstellungen des Repos unter **Pages** als Quelle „Deploy from a branch“, Branch `main` und Ordner `/ (root)` wählen.
-2. Nach etwa einer Minute https://swayzz90.github.io/eat/ in Safari öffnen.
+2. Nach etwa einer Minute https://swayzz90.github.io/Eat/ in Safari öffnen.
 3. Teilen, „Zum Home-Bildschirm“. Ab dann immer über das Symbol öffnen, denn Safari und die installierte App haben getrennte Speicher.
 
 ## Entwickeln
