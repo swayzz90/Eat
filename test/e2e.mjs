@@ -76,7 +76,10 @@ try {
     await go('Abend', true); await go('Zum Abendessen hinzufügen'); await has('335 von');
   });
   await step('Kamera liest den Strichcode', async () => {
-    await page.locator('.nav .scan').click(); await page.waitForTimeout(100); if (shots) await page.screenshot({ path: join(shots, '07-kamera.png') });
+    await page.locator('.nav .scan').click(); await page.waitForTimeout(100);
+    // Das Kamerabild bleibt verdeckt, bis die Linse gewechselt hat
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.cam video')).opacity), '0');
+    if (shots) await page.screenshot({ path: join(shots, '07-kamera.png') });
     await page.waitForFunction(() => !document.querySelector('.cam') && document.body.innerText.includes('Magerquark'), null, { timeout: 15000 });
     await has('Milbona'); await go('Heute');
   });
