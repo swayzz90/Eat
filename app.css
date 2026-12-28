@@ -167,7 +167,11 @@ html.light .field input,html.light .field select{background:rgba(255,255,255,.9)
 .amount label{display:flex;align-items:baseline;justify-content:center;gap:5px;font-size:28px;font-weight:700;letter-spacing:-.02em;cursor:text}
 .amount input{text-align:right;border:0;border-bottom:2px solid var(--line);border-radius:0;background:none;padding:0;font-weight:700;font-size:28px;-webkit-appearance:none;appearance:none;outline:0;}
 .amount input:focus{border-color:var(--ac)}
-.portions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}
+.portions,.wrap{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}
+.wrap{margin:0;row-gap:12px}
+html.swiping{overflow-x:hidden}
+#app{position:relative}
+.field input[type=time]{display:block;text-align:left}
 .nut{display:flex;align-items:center;gap:9px;min-height:40px;border-top:1px solid var(--line);font-size:16px}
 dl .nut:first-child{border-top:0}
 .nut dt{flex:1}.nut dd{font-weight:600;white-space:nowrap}.nut dd.none{font-weight:400;color:var(--ash);font-size:15px}

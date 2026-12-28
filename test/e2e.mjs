@@ -109,8 +109,9 @@ try {
     await go('Zu den Snacks hinzufügen'); await has('zu den Snacks hinzugefügt'); await go('Rückgängig'); await has('198 von');
   });
   await step('Wasser, Trainingstag, Gewicht', async () => {
+    await go('Training und Bewegung'); await page.getByRole('checkbox', { name: 'Trainingstag ohne Angaben' }).click(); await has('pauschal für den Trainingstag'); await go('Heute');
     await go('250 ml Wasser eintragen'); await go('250 ml Wasser eintragen'); await go('250 ml weniger'); await has('0,25 von 2,5 l');
-    await go('Ruhetag'); await has('Trainingstag'); await go('Gewicht eintragen'); await page.fill('dialog input', '82,1'); await page.locator('dialog button', { hasText: 'Speichern' }).click(); await has('82,1 kg'); await shot('14-heute');
+    await has('Trainingstag'); await go('Gewicht eintragen'); await page.fill('dialog input', '82,1'); await page.locator('dialog button', { hasText: 'Speichern' }).click(); await has('82,1 kg'); await shot('14-heute');
   });
   await step('Nährwerte des Tages', async () => { await page.locator('.goal .open').click(); await has('Vitamine und Mineralstoffe'); await has('mind.'); await shot('15-naehrwerte'); await go('Heute'); });
   await step('Vom Vortag übernehmen', async () => {
@@ -171,10 +172,38 @@ try {
     await page.setInputFiles('[data-in=recipe-file]', { ...file, buffer: Buffer.from(JSON.stringify({ app: 'eat-rezepte', version: 1, rezepte: [{ name: 'Aus dem Buch', portions: 2, items: [['M713100', 500], ['F503100', 120]], steps: ['Rühren.'] }] })) }); await has('Aus dem Buch');
     await page.locator('#recipes .row', { hasText: 'Aus dem Buch' }).click(); await go('Löschen'); await page.locator('dialog button', { hasText: 'Löschen' }).click(); await has('Rezept gelöscht'); await page.waitForTimeout(100); assert.ok(!(await page.locator('#recipes').innerText()).includes('Aus dem Buch')); await go('Alle', true); await go('Ziele', true);
   });
+  await step('Training: Plan einfügen, eintragen, Tagesziel', async () => {
+    await page.locator('.nav button').first().click(); const goal = async () => Number((await page.locator('.goal').innerText()).match(/von ([\d.]+)/)[1].replace('.', ''));
+    const rest = await page.evaluate(async () => (await import('./js/store.js')).data.settings.goals.rest.kcal);
+    await go('Training und Bewegung'); await has('Dein Trainingsplan'); await shot('60-bewegung-leer'); await go('Plan einfügen');
+    await page.fill('textarea', 'irgendwas'); await has('keine Trainingstage');
+    await page.fill('textarea', '## Plan: PPL\n### Tag: Pull\n| # | Übung | Typ | Plan |\n| --- | --- | --- | --- |\n| 1 | Klimmzug | Körpergewicht | 4 × 6–10 |\n| 2 | Rudern | Gewicht | 4 × 8–12 |\n### Tag: Push\n| # | Übung | Typ | Plan |\n| --- | --- | --- | --- |\n| 1 | Bankdrücken | Gewicht | 5 × 5 |');
+    await has('2 Übungen'); await page.locator('#found input').first().fill('75'); await shot('61-plan'); await go('Übernehmen'); await has('2 Trainingstage übernommen');
+    await go('Pull eintragen'); await has('Pull eingetragen'); await has('auf dein Tagesziel');
+    await go('Fußball', true); await has('Intensität'); await go('Bewegung'); await go('Inliner', true); await has('Tempo'); await page.fill('[name=min]', '45'); await go('Zügig'); await page.fill('[name=time]', '18:30'); await has('geschätzt'); await shot('62-inliner'); await go('Eintragen', true); await has('18:30 Uhr');
+    await go('Pull bearbeiten'); await has('Klimmzug'); await go('Intensiv', true); await shot('63-training'); await go('Speichern', true); await has('Training gespeichert');
+    await page.locator('.row .main', { hasText: 'Noch nicht eingetragen' }).click(); await page.fill('[name=steps]', '12.000'); await page.locator('summary').click(); await shot('64-schritte'); await go('Speichern', true); await has('über deinem Alltag');
+    await page.evaluate(() => { navigator.clipboard.readText = async () => '13.500 Schritte'; }); await go('Einfügen', true); await has('13.500 Schritte eingetragen'); await go('Rückgängig'); await has('12.000 Schritte');
+    await shot('65-bewegung'); await go('Heute'); const after = await goal(); assert.ok(after > rest + 300, `${rest} -> ${after}`); /* ersetzt den pauschalen Trainingstag */ await has('Inliner um 18:30, Pull, 12.000 Schritte'); await shot('66-heute');
+    await go('Training und Bewegung'); await go('Inliner entfernen'); await has('Inliner entfernt'); await go('Heute'); assert.ok(await goal() < after); await go('Ziele', true);
+  });
+  await step('Vom linken Rand wischen geht zurück', async () => {
+    const cdp = await ctx.newCDPSession(page), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const swipe = async (from, to, y = 400) => { await touch('touchStart', from, y); for (let i = 1; i <= 6; i++) { await touch('touchMove', from + (to - from) * i / 6, y); await page.waitForTimeout(40); } await touch('touchEnd'); await page.waitForTimeout(350); };
+    const title = () => page.locator('#app h1').first().innerText();
+    await page.locator('.nav button').first().click(); await go('Training und Bewegung'); await go('Joggen', true); assert.equal(await title(), 'Joggen');
+    await swipe(150, 370); assert.equal(await title(), 'Joggen', 'Wischen mitten auf der Seite');
+    await swipe(8, 60); assert.equal(await title(), 'Joggen', 'zu kurz');
+    await swipe(8, 300); assert.equal(await title(), 'Bewegung');
+    await swipe(8, 300); assert.equal(await title(), 'Heute');
+    await swipe(8, 300); assert.equal(await title(), 'Heute');
+    assert.equal(await page.evaluate(() => document.querySelector('#app').style.left), '');
+    await go('Ziele', true);
+  });
   await step('Backup sichern und einspielen', async () => {
     await page.evaluate(() => { navigator.canShare = undefined; });
     const [d] = await Promise.all([page.waitForEvent('download'), go('Sichern')]); const file = join(tmp, 'b.json'); await d.saveAs(file); await has('Backup erstellt');
-    const n = JSON.parse(readFileSync(file)).entries.length; assert.equal(JSON.parse(readFileSync(file)).recipes.length, 1);
+    const n = JSON.parse(readFileSync(file)).entries.length; assert.equal(JSON.parse(readFileSync(file)).recipes.length, 1); assert.equal(JSON.parse(readFileSync(file)).workouts.length, 2);
     await page.evaluate(async () => { const { data, del } = await import('./js/store.js'); await del('entries', ...data.entries.keys()); });
     await page.setInputFiles('[data-in=restore]', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"gym"}') }); await has('kein Backup dieser App'); await page.locator('dialog button', { hasText: 'Okay' }).click();
     await page.setInputFiles('[data-in=restore]', file); await has(`${n} Einträge`); await page.locator('dialog button', { hasText: 'Ersetzen' }).click(); await has('Backup eingespielt');

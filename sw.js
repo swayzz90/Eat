@@ -1,8 +1,8 @@
 // Offline-Speicher. Bei jeder Änderung an der App VERSION erhöhen, sonst bleibt auf dem Handy der alte Stand.
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const CACHE = 'eat-' + VERSION;
 const FILES = [
-  './', 'index.html', 'app.css', 'manifest.json', 'js/app.js', 'js/ui.js', 'js/store.js', 'js/foods.js', 'js/nutri.js', 'js/scan.js', 'js/recipes.js',
+  './', 'index.html', 'app.css', 'manifest.json', 'js/app.js', 'js/ui.js', 'js/store.js', 'js/foods.js', 'js/nutri.js', 'js/scan.js', 'js/recipes.js', 'js/move.js',
   'data/bls.json', 'data/rezepte.json', 'vendor/zxing-reader.js', 'vendor/zxing_reader.wasm', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 

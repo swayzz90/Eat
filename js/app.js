@@ -3,13 +3,14 @@ import {
   NUTRIENTS, DEFAULT_SHARES, refOf, sources, weekReport, expenditure, adjustGoals, baseRate,
   mealFor, mealBudgets, trend, dayKey, dayDate, addDays, daysBetween, weekOf,
 } from './nutri.js';
-import { data, open, put, del, set, newId, dayInfo, setDay, entriesOf, goalOf, exportAll, readBackup, importAll } from './store.js';
+import { data, open, put, del, set, newId, dayInfo, setDay, entriesOf, goalOf, moveOf, movesOf, weightAt, stepBase, exportAll, readBackup, importAll } from './store.js';
 import * as F from './foods.js';
 import * as R from './recipes.js';
+import { KINDS, kindOf, burn, parseSteps, parsePlan, guessMinutes } from './move.js';
 import { startCamera, readPhoto, validEan } from './scan.js';
 import { h, icon, nf, gf, kg, parse, ring, meter, toast, ask } from './ui.js';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.3.0';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const MEAL_ICONS = ['cup', 'fork', 'bowl', 'apple'];
@@ -56,7 +57,7 @@ const mealItems = (day, meal) => entriesOf(day).filter(e => e.meal === meal);
 function heute() {
   const goal = goalOf(S.day), entries = entriesOf(S.day), t = total(entries).sum, info = dayInfo(S.day), set_ = data.settings;
   const left = goal.kcal - Math.round(t.kcal), budgets = mealBudgets(goal.kcal, set_.shares);
-  const water = info.water || 0;
+  const water = info.water || 0, mv = moveOf(S.day);
   const macro = (name, k, cls) => h`<div class="macro"><span>${name}</span><span><b>${nf(t[k])}</b> / ${nf(goal[k])} g</span>${meter(t[k] / goal[k], cls)}</div>`;
   return h`
   <header class="head"><h1>${dayTitle(S.day)}</h1><label class="date">${dayShort(S.day)}${icon('cal')}<input type="date" value="${S.day}" data-in="day" aria-label="Tag wählen"></label></header>
@@ -69,14 +70,15 @@ function heute() {
   ${backupDue() && h`<section class="card between"><span class="s15">${set_.lastBackup ? `Letztes Backup vor ${daysBetween(dayKey(new Date(set_.lastBackup)), today())} Tagen` : 'Du hast noch kein Backup'}</span><button class="chip" data-do="backup">Jetzt sichern</button></section>`}
   <section class="card goal" aria-label="Tagesziel">
     <div class="up"><button data-do="details" aria-label="Alle Nährwerte des Tages"><span class="big">${nf(Math.abs(left))}</span><br><span class="s15 muted">${left >= 0 ? 'kcal übrig' : 'kcal über dem Ziel'}</span></button>
-    <div class="right"><button class="chip ${info.train && 'on'}" data-do="train" aria-pressed="${String(!!info.train)}">${info.train ? 'Trainingstag' : 'Ruhetag'}</button><span class="s14 muted">${nf(t.kcal)} von ${nf(goal.kcal)}</span></div></div>
+    <div class="right"><button class="chip ${(mv.credit > 0 || mv.flat > 0) && 'on'}" data-do="move" aria-label="Training und Bewegung">${mv.credit > 0 ? `+${nf(mv.credit + mv.flat)} kcal` : mv.flat ? 'Trainingstag' : 'Ruhetag'}</button><span class="s14 muted">${nf(t.kcal)} von ${nf(goal.kcal)}</span></div></div>
     <button class="open macros" data-do="details" aria-label="Alle Nährwerte des Tages">${macro('Protein', 'p')}${macro('Kohlenh.', 'c', 'c')}${macro('Fett', 'f', 'f')}</button>
   </section>
   <section class="card flat" aria-label="Mahlzeiten">${MEALS.map((name, m) => {
     const items = entries.filter(e => e.meal === m), k = total(items).sum.kcal, s = score(items, goal);
     return h`<div class="row tall"><button class="main" data-do="meal" data-meal="${m}">${ring(budgets[m] ? k / budgets[m] : 0, 46, 4, icon(MEAL_ICONS[m]))}<span class="txt"><span class="name">${name}</span><span class="s14 muted">${nf(k)} von ${nf(budgets[m])} kcal${s && ` · ${s.points} ${s.points === 1 ? 'Punkt' : 'Punkte'}`}</span>${openPlans(S.day, m).map(p => h`<span class="s14 plan">Geplant: ${p.name}</span>`)}</span></button><button class="add" data-do="add" data-meal="${m}" aria-label="${name} eintragen">${icon('plus')}</button></div>`;
   })}</section>
-  <section class="card flat" aria-label="Wasser und Gewicht">
+  <section class="card flat" aria-label="Bewegung, Wasser und Gewicht">
+    <div class="row"><button class="main" data-do="move">${ring(0, 46, 4, icon('move'))}<span class="txt"><span class="name">Bewegung</span><span class="s14 muted">${moveSummary(mv)}</span></span></button><button class="add" data-do="move" aria-label="Training oder Aktivität eintragen">${icon('plus')}</button></div>
     <div class="row">${ring(water / set_.water, 46, 4, icon('drop'))}<span class="txt"><span class="name">Wasser</span><span class="s14 muted">${nf(water / 1000, 2)} von ${nf(set_.water / 1000, 2)} l</span></span><button class="add" data-do="water" data-ml="-250" aria-label="250 ml weniger" ${!water && 'disabled'}>${icon('minus')}</button><button class="add" data-do="water" data-ml="250" aria-label="250 ml Wasser eintragen">${icon('plus')}</button></div>
     <div class="row"><button class="main" data-do="weight">${ring(0, 46, 4, icon('scale'))}<span class="txt"><span class="name">Gewicht</span><span class="s14 muted">${info.weight ? `${kg(info.weight)} kg` : 'noch nicht eingetragen'}</span></span></button><button class="add" data-do="weight" aria-label="Gewicht eintragen">${icon('plus')}</button></div>
   </section></div>`;
@@ -435,6 +437,89 @@ function shop() {
 }
 const shopDone = () => (data.settings.shop?.week === weekStart() ? data.settings.shop.done : []);
 
+// ---------- Training und Bewegung ----------
+const tens = x => Math.round(x / 10) * 10;
+const workouts = () => [...data.workouts.values()].sort((a, b) => a.t - b.t);
+const metOf = m => { const l = kindOf(m.kind).levels; return (l[m.level] || l[0])[1]; };
+const estimate = m => tens(burn(metOf(m), weightAt(S.day), m.min || 0));
+const stepText = s => `${nf(s.count)} Schritte`;
+function moveSummary({ moves, steps, flat }) {
+  const parts = [...moves.map(m => (m.time ? `${m.name} um ${m.time}` : m.name)), steps && stepText(steps)].filter(Boolean);
+  return parts.length ? parts.join(', ') : flat ? 'Trainingstag, pauschal' : 'nichts eingetragen';
+}
+function move() {
+  const mv = moveOf(S.day), { moves, steps, burned, credit, flat } = mv, share = data.settings.moveShare, list = workouts(), plus = credit + flat, gap = data.settings.goals.train.kcal - data.settings.goals.rest.kcal;
+  return h`${backBar()}<div class="title"><h1>Bewegung</h1><span class="sub-t">${dayTitle(S.day)}, ${dayShort(S.day)}</span></div><div class="stack">
+  ${(moves.length > 0 || steps || flat > 0) && h`<section class="card stack"><div><span class="big" style="font-size:40px">+${nf(plus)}</span> <span class="muted">kcal auf dein Tagesziel</span></div>
+    <p class="s15 muted">${burned > 0 ? `Geschätzt verbraucht: ${nf(tens(burned))} kcal, davon zählen ${share} %.` : ''}${flat > 0 ? `${burned > 0 ? ' Dazu ' : ''}${nf(flat)} kcal pauschal für den Trainingstag.` : ''}${!burned && !flat ? 'Die Schritte liegen in deinem normalen Alltag.' : ''}</p></section>`}
+  ${moves.length > 0 && h`<section class="card flat">${moves.map(m => h`<div class="row"><button class="main" data-do="move-edit" data-id="${m.id}"><span class="txt"><span class="name">${m.name}</span><span class="s14 muted">${m.time && `${m.time} Uhr · `}${nf(m.min)} Minuten · ${nf(m.kcal)} kcal</span></span></button><button class="add" data-do="move-del" data-id="${m.id}" aria-label="${m.name} entfernen">${icon('close')}</button></div>`)}</section>`}
+  <p class="lab">Dein Trainingsplan</p>
+  ${list.length ? h`<section class="card flat">${list.map(w => h`<div class="row"><button class="main" data-do="move-new" data-workout="${w.id}"><span class="txt"><span class="name">${w.name}</span><span class="s14 muted">${w.min} Minuten · etwa ${nf(estimate({ kind: 'lift', level: w.level, min: w.min }))} kcal</span></span></button><button class="add" data-do="workout" data-id="${w.id}" aria-label="${w.name} bearbeiten">${icon('list')}</button><button class="add" data-do="move-quick" data-id="${w.id}" aria-label="${w.name} eintragen">${icon('plus')}</button></div>`)}</section>` : h`<p class="note">Übernimm die Trainingstage aus deiner Gym-App oder leg sie selbst an. Danach reicht ein Tipp auf das Plus.</p>`}
+  <div class="grid2"><button class="btn soft" data-do="plan-paste">Plan einfügen</button><button class="btn soft" data-do="workout">Selbst anlegen</button></div>
+  <p class="lab">Andere Aktivitäten</p><div class="wrap">${KINDS.map(k => h`<button class="chip" data-do="move-new" data-kind="${k.id}">${k.name}</button>`)}</div>
+  <p class="lab">Schritte</p>
+  <section class="card flat"><div class="row"><button class="main" data-do="steps">${ring(0, 46, 4, icon('steps'))}<span class="txt"><span class="name">${steps ? stepText(steps) : 'Noch nicht eingetragen'}</span><span class="s14 muted">${steps ? (steps.extra ? `${nf(steps.extra)} über deinem Alltag, ${nf(steps.kcal)} kcal` : 'im Rahmen deines Alltags') : `Ab ${nf(stepBase())} zählen sie dazu`}</span></span></button><button class="chip" data-do="steps-paste">Einfügen</button></div></section>
+  ${!moves.length && gap > 0 && h`<section class="card flat"><button class="row link" data-do="train" role="checkbox" aria-checked="${String(flat > 0)}"><span class="box">${flat > 0 && icon('check')}</span><span class="txt"><span class="name">Trainingstag ohne Angaben</span><span class="s14 muted">pauschal ${nf(gap)} kcal mehr</span></span></button></section>`}
+  <p class="lab">Wie viel vom Verbrauch zählt</p>
+  <div class="seg" role="group" aria-label="Anteil">${[50, 75, 100].map(n => h`<button class="${share === n && 'on'}" data-do="move-share" data-n="${n}" aria-pressed="${String(share === n)}">${n} %</button>`)}</div>
+  <p class="note">Der Verbrauch ist nur geschätzt und fällt oft zu hoch aus, deshalb zählen am Anfang 75 %. Die Körperdaten fragen nur nach deinem Alltag. Hast du dort Sport mitgerechnet, rechne deine Ziele neu aus, sonst zählt er doppelt.</p></div>`;
+}
+const newMove = d => {
+  const w = data.workouts.get(d.workout);
+  return w ? { kind: 'lift', name: w.name, workout: w.id, level: w.level, min: w.min } : { kind: d.kind, name: kindOf(d.kind).name, level: 0, min: 30 };
+};
+function moveForm(v) {
+  const m = v.m, k = kindOf(m.kind);
+  return h`${backBar()}<div class="title"><h1>${m.name}</h1><span class="sub-t">${dayTitle(S.day)}, ${dayShort(S.day)}</span></div><form class="form" data-form="move" novalidate>
+  <p class="lab">${['run', 'skate', 'bike', 'walk', 'swim'].includes(m.kind) ? 'Tempo' : 'Intensität'}</p><div class="wrap" role="group" aria-label="Intensität">${k.levels.map(([n], i) => h`<button class="chip ${m.level === i && 'on'}" type="button" data-do="move-level" data-i="${i}" aria-pressed="${String(m.level === i)}">${n}</button>`)}</div>
+  <section class="card form"><div class="grid2"><label class="field">Minuten<input name="min" data-in="move" inputmode="numeric" value="${m.min || ''}" maxlength="3" autocomplete="off"></label><label class="field">Uhrzeit (freiwillig)<input name="time" data-in="move" type="time" value="${m.time || ''}"></label></div>
+  <div id="move-kcal">${moveKcal(m)}</div>
+  <label class="field">Eigener Wert in kcal (freiwillig)<input name="own" data-in="move" inputmode="numeric" value="${m.own || ''}" placeholder="zum Beispiel von deiner Uhr" maxlength="4" autocomplete="off"></label></section>
+  <p class="note">Gerechnet mit ${kg(weightAt(S.day))} kg. Dein Ruheverbrauch ist schon abgezogen, der steckt im Tagesziel.</p>
+  <p class="note" id="form-error" role="alert"></p><div class="cta">${m.id && h`<button class="btn danger" type="button" data-do="move-del" data-id="${m.id}" aria-label="Löschen">${icon('trash')}</button>`}<button class="btn" type="submit">${m.id ? 'Speichern' : 'Eintragen'}</button></div></form>`;
+}
+const moveKcal = m => h`<span class="big" style="font-size:40px">${nf(m.own || estimate(m))}</span> <span class="muted">kcal ${m.own ? 'laut deinem Wert' : 'geschätzt'}</span>`;
+async function addMove(m) {
+  const { own: o, ...rest } = m, saved = { ...rest, id: m.id || newId(), day: m.day || S.day, kcal: o || estimate(m), ...(o ? { own: o } : {}), t: m.t || Date.now() };
+  await put('moves', saved);
+  return saved;
+}
+function workoutForm(v) {
+  const w = v.w;
+  return h`${backBar()}<div class="title"><h1>${w.id ? 'Training ändern' : 'Neues Training'}</h1>${w.plan && h`<span class="sub-t">${w.plan}</span>`}</div><form class="form" data-form="workout" novalidate>
+  <section class="card form"><label class="field">Name<input name="name" value="${w.name}" placeholder="Pull" maxlength="60" autocomplete="off"></label><label class="field">Übliche Dauer in Minuten<input name="min" inputmode="numeric" value="${w.min || ''}" maxlength="3" autocomplete="off"></label></section>
+  <p class="lab">Intensität</p><div class="seg" role="group" aria-label="Intensität">${kindOf('lift').levels.map(([n], i) => h`<button type="button" class="${w.level === i && 'on'}" data-do="workout-level" data-i="${i}" aria-pressed="${String(w.level === i)}">${n}</button>`)}</div>
+  <p class="note">Normal heißt: Sätze mit üblichen Pausen. Intensiv heißt: kurze Pausen, du bist durchgehend außer Atem.</p>
+  ${w.exercises.length > 0 && h`<section class="card"><h2 style="margin-bottom:6px">Übungen</h2><dl>${w.exercises.map(e => h`<div class="nut"><dt>${e.name}</dt><dd>${e.text}</dd></div>`)}</dl></section>`}
+  <p class="note" id="form-error" role="alert"></p><div class="cta">${w.id && h`<button class="btn danger" type="button" data-do="workout-del" aria-label="Training löschen">${icon('trash')}</button>`}<button class="btn" type="submit">Speichern</button></div></form>`;
+}
+function planPaste(v) {
+  return h`${backBar()}<div class="title"><h1>Plan einfügen</h1><span class="sub-t">Aus deiner Gym-App</span></div><div class="stack">
+  <section class="card"><ol class="steps"><li>In der Gym-App „Plan exportieren“ öffnen und den Text kopieren.</li><li>Hier einfügen.</li><li>Die übliche Dauer je Tag prüfen. Sie steht nicht im Plan.</li></ol></section>
+  <section class="card form"><label class="field">Text aus der Gym-App<textarea data-in="plan-text" rows="5">${v.text}</textarea></label></section><div id="found">${planFound(v)}</div></div>
+  <div class="cta"><button class="btn" id="take" data-do="plan-take" ${!v.days.length && 'disabled'}>Übernehmen</button></div>`;
+}
+const planFound = v => (v.days.length ? h`<section class="card flat">${v.days.map((d, i) => h`<div class="row ing"><span class="txt"><span class="name">${d.name}</span><span class="s14 muted">${d.exercises.length} ${d.exercises.length === 1 ? 'Übung' : 'Übungen'}${d.old && ' · wird aktualisiert'}</span></span><label><input data-in="plan-min" data-i="${i}" inputmode="numeric" value="${d.min || ''}" maxlength="3" aria-label="Dauer ${d.name}" autocomplete="off">Min.</label></div>`)}</section><p class="note">Die Dauer ist aus der Zahl der Sätze geschätzt, etwa 3 Minuten je Satz mit Pause.</p>`
+  : v.text.trim() ? h`<p class="note" role="alert">In diesem Text finde ich keine Trainingstage. Nimm in der Gym-App „Plan exportieren“ und kopiere den ganzen Text.</p>` : '');
+const sameWorkout = d => workouts().find(w => w.name === d.name && (w.plan || '') === d.plan);
+
+function stepsForm() {
+  const n = dayInfo(S.day).steps;
+  return h`${backBar()}<div class="title"><h1>Schritte</h1><span class="sub-t">${dayTitle(S.day)}, ${dayShort(S.day)}</span></div><form class="form" data-form="steps" novalidate>
+  <section class="card form"><label class="field">Schritte an diesem Tag<input name="steps" inputmode="numeric" value="${n || ''}" maxlength="7" autocomplete="off"></label><button class="btn soft" type="button" data-do="steps-fill">Aus der Zwischenablage</button></section>
+  <section class="card form"><label class="field">So viele stecken schon in deinem Tagesziel<input name="base" inputmode="numeric" value="${stepBase()}" maxlength="6" autocomplete="off"></label><p class="note" style="padding:0">Dein Ziel rechnet mit einem normalen Alltag. Nur Schritte darüber kommen dazu. Schritte aus eingetragenem Joggen oder Spazieren ziehe ich ab.</p></section>
+  <p class="note">Nutzt du Schrittzähler++, kannst du die Zahl von dort einfach abtippen. Der Kurzbefehl unten holt die Schritte aus Apple Health.</p>
+  <section class="card" style="padding-top:8px;padding-bottom:8px"><details><summary>Schneller mit einem Kurzbefehl${icon('right')}</summary><ol class="steps"><li>Öffne auf dem iPhone die App „Kurzbefehle“ und lege einen neuen Kurzbefehl an.</li><li>Füge die Aktion hinzu, die Health-Messungen sucht. Typ: Schritte, Startdatum: heute.</li><li>Trägst du eine Uhr, filtere zusätzlich nach einer Quelle. Sonst zählen Uhr und iPhone doppelt.</li><li>Füge „Statistik berechnen“ mit „Summe“ hinzu, danach „In die Zwischenablage kopieren“.</li><li>Führe ihn aus und tippe hier unter „Bewegung“ auf „Einfügen“.</li></ol><p class="note" style="padding:0 0 10px">Die Aktionen können je nach iOS-Version etwas anders heißen. Vergleiche die Zahl beim ersten Mal mit der Health-App.</p></details></section>
+  <p class="note" id="form-error" role="alert"></p><div class="cta"><button class="btn" type="submit">Speichern</button></div></form>`;
+}
+async function clipSteps() {
+  let text;
+  try { text = await navigator.clipboard.readText(); } catch { toast('Kein Zugriff auf die Zwischenablage. Tippe die Zahl ein.'); return null; }
+  const n = parseSteps(text);
+  if (n === null) toast('In der Zwischenablage steht keine Schrittzahl.');
+  return n;
+}
+
 // ---------- Nährstoff ----------
 const PER = [['portion', 'pro Portion'], ['kcal', 'pro 100 kcal'], ['g', 'pro 100 g']];
 function nutrient(v) {
@@ -454,7 +539,7 @@ function nutrient(v) {
 const weekDays = start => weekOf(start).filter(d => d <= today()).map(day => ({ day, items: entriesOf(day), goal: goalOf(day) })).filter(d => d.items.length);
 function week(v) {
   const days = weekOf(v.start), r = weekReport(weekDays(v.start)), last = weekReport(weekDays(addDays(v.start, -7))), now = v.start === weekOf(today())[0];
-  const weights = allWeights(), tr = trend(weights), at = d => tr.filter(p => p.day <= d).at(-1), a = at(addDays(v.start, -1)), b = at(days[6]);
+  const sport = days.filter(d => d <= today()).flatMap(movesOf), weights = allWeights(), tr = trend(weights), at = d => tr.filter(p => p.day <= d).at(-1), a = at(addDays(v.start, -1)), b = at(days[6]);
   const change = a && b && b.day >= days[0] ? b.trend - a.trend : null;
   const versus = (x, y, unit) => (last ? h`<span class="s14 muted">Vorwoche ${nf(y, unit === 'P' ? 1 : 0)}${unit === 'g' && ' g'}</span>` : null);
   const foods = list => h`<section class="card flat">${list.map(o => h`<div class="row"><span class="txt"><span class="name">${o.name}</span><span class="s14 muted">an ${o.days} ${o.days === 1 ? 'Tag' : 'Tagen'}, zusammen ${nf(o.g)} g und ${nf(o.kcal)} kcal</span></span>${points(o.s)}</div>`)}</section>`;
@@ -468,7 +553,7 @@ function week(v) {
     <div><span>Punkte im Schnitt</span><b>${r.score === null ? '–' : nf(r.score, 1)}</b><span class="s14 muted">von 15</span>${r.score !== null && known(last?.score) && versus(r.score, last.score, 'P')}</div>
     <div><span>Gewichtstrend</span><b>${change === null ? '–' : `${change > .05 ? '+' : change < -.05 ? '−' : '±'}${kg(Math.abs(change))} kg`}</b><span class="s14 muted">${change === null ? 'zu wenig Werte' : `jetzt ${kg(b.trend)} kg`}</span></div>
   </section>
-  <section class="card"><dl><div class="nut"><dt>Tage eingetragen</dt><dd>${r.count} von 7</dd></div><div class="nut"><dt>Kalorien nah am Ziel (10 %)</dt><dd>${r.near} von ${r.count}</dd></div><div class="nut"><dt>Proteinziel erreicht (ab 90 %)</dt><dd>${r.protein} von ${r.count}</dd></div></dl></section>
+  <section class="card"><dl><div class="nut"><dt>Tage eingetragen</dt><dd>${r.count} von 7</dd></div><div class="nut"><dt>Kalorien nah am Ziel (10 %)</dt><dd>${r.near} von ${r.count}</dd></div><div class="nut"><dt>Proteinziel erreicht (ab 90 %)</dt><dd>${r.protein} von ${r.count}</dd></div>${sport.length > 0 && h`<div class="nut"><dt>Training und Aktivitäten</dt><dd>${sport.length} Mal, etwa ${nf(tens(sport.reduce((a, m) => a + m.kcal, 0)))} kcal</dd></div>`}</dl></section>
   ${r.best.length > 0 && h`<p class="lab">Deine besten Lebensmittel</p>${foods(r.best)}`}
   ${r.weak.length > 0 && h`<p class="lab">Schwache Lebensmittel mit den meisten Kalorien</p>${foods(r.weak)}`}
   <p class="lab">Davon war es zu wenig</p>
@@ -484,8 +569,8 @@ function learned() {
   const weights = allWeights().filter(w => w.day >= from && w.day <= today());
   const r = expenditure(days, weights, p ? baseRate({ ...p, weight: weights.at(-1)?.kg || p.weight }) * p.activity : null);
   if (r.need) return r;
-  const { goals, learned: old } = data.settings, train = days.filter(d => dayInfo(d.day).train).length / days.length;
-  const next = adjustGoals(goals, r.kcal, p?.aim || 'keep', train, p ? baseRate(p) : 1500);
+  const { goals, learned: old } = data.settings, extra = days.reduce((a, d) => a + d.goal - goals.rest.kcal, 0) / days.length;
+  const next = adjustGoals(goals, r.kcal, p?.aim || 'keep', extra, p ? baseRate(p) : 1500);
   return { ...r, next, wait: old ? Math.max(0, 7 - daysBetween(old, today())) : 0, differs: Math.abs(next.rest.kcal - goals.rest.kcal) >= 100 };
 }
 function learnedCard() {
@@ -565,6 +650,7 @@ function ziele() {
   <div class="seg" role="group" aria-label="Tagesart"><button class="${S.goalTab === 'rest' && 'on'}" data-do="goal-tab" data-k="rest" aria-pressed="${String(S.goalTab === 'rest')}">Ruhetag</button><button class="${S.goalTab === 'train' && 'on'}" data-do="goal-tab" data-k="train" aria-pressed="${String(S.goalTab === 'train')}">Trainingstag</button></div>
   <section class="card"><div class="between" style="margin-bottom:12px"><span><span class="big" style="font-size:40px">${nf(g.kcal)}</span> <span class="muted">kcal</span></span><button class="chip" data-do="goals">Anpassen</button></div>
   ${line('Protein', `${nf(g.p)} g`, '')}${line('Kohlenhydrate', `${nf(g.c)} g`, 'c')}${line('Fett', `${nf(g.f)} g`, 'f')}${line('Ballaststoffe', `${nf(g.fib)} g`)}${line('Wasser', `${nf(s.water / 1000, 2)} l`)}</section>
+  <p class="note">${S.goalTab === 'train' ? 'Gilt für pauschale Trainingstage. Trägst du ein Training mit Dauer ein, zählt stattdessen der geschätzte Verbrauch.' : 'Trainings und Aktivitäten kommen an dem Tag oben drauf.'}</p>
   <button class="btn soft" data-do="profile">${s.profile ? 'Aus Körperdaten neu berechnen' : 'Aus Körperdaten berechnen'}</button>
   <button class="btn soft" data-do="shares">Kalorien auf Mahlzeiten verteilen</button>
   <p class="lab">Design</p>
@@ -594,7 +680,7 @@ function profile(v) {
   <p class="lab">Dein Ziel</p>${seg('aim', Object.entries(AIMS).map(([k, x]) => [k, x[0]]))}
   <p class="lab">Rechnen für</p>${seg('sex', [['m', 'Mann'], ['w', 'Frau'], ['x', 'Mittelwert']])}
   <section class="card grid2" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['age', 'Alter'], ['height', 'Größe (cm)'], ['weight', 'Gewicht (kg)']].map(([k, n]) => h`<label class="field">${n}<input data-in="body" name="${k}" inputmode="decimal" value="${p[k] ? nf(p[k], 1) : ''}" maxlength="5" autocomplete="off"></label>`)}</section>
-  <p class="lab">Alltag und Sport</p><section class="card flat">${ACTIVITY.map(([k, n, t]) => h`<button type="button" class="row" style="width:100%;text-align:left" data-do="pick" data-name="activity" data-k="${k}" aria-pressed="${String(p.activity === k)}"><span class="txt"><span class="name">${n}</span><span class="s14 muted">${t}</span></span>${p.activity === k && icon('check')}</button>`)}</section>
+  <p class="lab">Dein Alltag ohne Sport</p><p class="note">Training und Schritte trägst du unter „Bewegung“ ein.</p><section class="card flat">${ACTIVITY.map(([k, n, t]) => h`<button type="button" class="row" style="width:100%;text-align:left" data-do="pick" data-name="activity" data-k="${k}" aria-pressed="${String(p.activity === k)}"><span class="txt"><span class="name">${n}</span><span class="s14 muted">${t}</span></span>${p.activity === k && icon('check')}</button>`)}</section>
   <div id="suggestion">${suggestion(s)}</div></div><div class="cta"><button class="btn" id="apply" data-do="apply-profile" ${!s && 'disabled'}>Übernehmen</button></div>`;
 }
 const ready = p => p.age >= 14 && p.age <= 100 && p.height >= 120 && p.height <= 230 && p.weight >= 35 && p.weight <= 300;
@@ -648,10 +734,10 @@ async function foundEan(ean) {
 }
 
 // ---------- Zeichnen ----------
-const TABS = { heute, rezepte, verlauf, ziele }, VIEWS = { details, meal, add, food, own, quick, template, goals, profile, nutrient, week, shares, recipe, recipeForm, paste, planPick, schedule, shop };
+const TABS = { heute, rezepte, verlauf, ziele }, VIEWS = { details, meal, add, food, own, quick, template, goals, profile, nutrient, week, shares, recipe, recipeForm, paste, planPick, schedule, shop, move, moveForm, workoutForm, planPaste, steps: stepsForm };
 function render() {
   const v = top();
-  app.className = v ? `sub${['meal', 'food', 'own', 'quick', 'template', 'goals', 'profile', 'shares', 'recipe', 'recipeForm', 'paste', 'schedule'].includes(v.type) ? ' has-cta' : ''}` : '';
+  app.className = v ? `sub${['meal', 'food', 'own', 'quick', 'template', 'goals', 'profile', 'shares', 'recipe', 'recipeForm', 'paste', 'schedule', 'moveForm', 'workoutForm', 'planPaste', 'steps'].includes(v.type) ? ' has-cta' : ''}` : '';
   app.innerHTML = v ? VIEWS[v.type](v) : TABS[S.tab]();
   $('#nav').innerHTML = v ? '' : h`<nav class="nav" aria-label="Hauptmenü">${[['heute', 'home', 'Heute'], ['rezepte', 'book', 'Rezepte'], null, ['verlauf', 'chart', 'Verlauf'], ['ziele', 'goal', 'Ziele']].map(t => (t ? h`<button class="${S.tab === t[0] && 'on'}" data-do="tab" data-tab="${t[0]}" ${S.tab === t[0] && h`aria-current="page"`}>${icon(t[1])}${t[2]}</button>` : h`<button class="scan" data-do="scan" aria-label="Strichcode scannen">${icon('scan')}</button>`))}</nav>`;
   if (v?.type === 'goals') goalSum();
@@ -665,7 +751,44 @@ const DO = {
   tab: d => { S.tab = d.tab; if (d.tab === 'heute') S.day = today(); render(); scrollTo(0, 0); },
   day: d => { S.day = d.day; render(); },
   details: () => push({ type: 'details', back: 'Nährwerte' }),
-  train: async () => { await setDay(S.day, { train: !dayInfo(S.day).train }); render(); },
+  // Training und Bewegung
+  move: () => push({ type: 'move', back: 'Bewegung' }),
+  train: async () => { const y = scrollY; await setDay(S.day, { train: !dayInfo(S.day).train }); render(); scrollTo(0, y); },
+  'move-new': d => push({ type: 'moveForm', back: 'Eintrag', m: newMove(d) }),
+  'move-edit': d => push({ type: 'moveForm', back: 'Eintrag', m: { ...data.moves.get(d.id) } }),
+  'move-quick': async d => {
+    const m = await addMove(newMove({ workout: d.id }));
+    render(); scrollTo(0, 0);
+    toast(`${m.name} eingetragen`, 'Rückgängig', async () => { await del('moves', m.id); render(); });
+  },
+  'move-del': async d => {
+    const m = data.moves.get(d.id);
+    await del('moves', m.id);
+    if (top().type === 'moveForm') pop(); else render();
+    toast(`${m.name} entfernt`, 'Rückgängig', async () => { await put('moves', m); render(); });
+  },
+  'move-level': (d, el) => { const v = top(); v.m.level = Number(d.i); choose(el); $('#move-kcal').innerHTML = moveKcal(v.m); },
+  'move-share': async d => { const y = scrollY; await set({ moveShare: Number(d.n) }); render(); scrollTo(0, y); },
+  workout: d => { const w = data.workouts.get(d.id); push({ type: 'workoutForm', back: 'Training', w: w ? { ...w } : { name: '', min: 60, level: 0, exercises: [] } }); },
+  'workout-level': (d, el) => { top().w.level = Number(d.i); choose(el); },
+  'workout-del': async () => { const w = data.workouts.get(top().w.id); await del('workouts', w.id); pop(); toast(`${w.name} gelöscht`, 'Rückgängig', async () => { await put('workouts', w); render(); }); },
+  'plan-paste': () => push({ type: 'planPaste', back: 'Plan', text: '', days: [] }),
+  'plan-take': async () => {
+    const { days } = top();
+    if (days.some(d => !(d.min > 0))) return toast('Bei einem Tag fehlt die Dauer.');
+    await put('workouts', ...days.map(({ old, ...d }, i) => ({ level: 0, id: newId(), t: Date.now() + i, ...old, ...d })));
+    pop();
+    toast(`${days.length} ${days.length === 1 ? 'Trainingstag' : 'Trainingstage'} übernommen`);
+  },
+  steps: () => push({ type: 'steps', back: 'Schritte' }),
+  'steps-fill': async () => { const n = await clipSteps(); if (n !== null) $('[name=steps]').value = n; },
+  'steps-paste': async () => {
+    const n = await clipSteps(), day = S.day, before = dayInfo(day).steps ?? null, y = scrollY;
+    if (n === null) return;
+    await setDay(day, { steps: n });
+    render(); scrollTo(0, y);
+    toast(`${nf(n)} Schritte eingetragen`, 'Rückgängig', async () => { await setDay(day, { steps: before }); render(); });
+  },
   water: async d => { await setDay(S.day, { water: Math.max(0, (dayInfo(S.day).water || 0) + Number(d.ml)) }); render(); },
   weight: async () => {
     const last = [...data.days.values()].filter(x => x.weight && x.id <= S.day).sort((a, b) => (a.id < b.id ? 1 : -1))[0]?.weight || data.settings.profile?.weight;
@@ -703,7 +826,7 @@ const DO = {
   portion: d => { const v = top(); v.g = Number(d.g); v.step = v.g === 100 ? 10 : v.g; amountChanged(v); },
   'set-meal': (d, el) => {
     const v = top(); v.meal = Number(d.meal);
-    el.parentElement.querySelectorAll('button').forEach(b => { b.classList.toggle('on', b === el); b.setAttribute('aria-pressed', b === el); });
+    choose(el);
     const save = $('#save') || $('[data-do=use-template]');
     if (v.type === 'food') save.textContent = saveLabel(v);
     if (v.type === 'template') { save.textContent = `${TO_MEAL[v.meal]} hinzufügen`; save.dataset.meal = v.meal; }
@@ -856,6 +979,7 @@ function addIngredient(r, f, g) {
   scrollTo(0, top().scroll || 0);
   toast(`${f.name} hinzugefügt`);
 }
+const choose = el => el.parentElement.querySelectorAll('button').forEach(b => { b.classList.toggle('on', b === el); b.setAttribute('aria-pressed', b === el); });
 const tidy = x => Math.round(x * 10) / 10;
 const keepAmount = v => { const g = parse($('#amount')?.value); if (g) v.g = g; };
 async function design(change) { const y = scrollY; await set(change); applyDesign(); render(); scrollTo(0, y); }
@@ -904,6 +1028,19 @@ const IN = {
   },
   'draft-g': el => { const v = top(); v.r.items[el.dataset.i].g = parse(el.value) || 0; $('#draft-sum').innerHTML = draftSum(v.r); },
   paste: el => { const v = top(); v.text = el.value; v.found = R.parseText(v.text); $('#found').innerHTML = pasted(v); $('#take').disabled = !v.found.some(x => x.food); },
+  move: el => {
+    const { m } = top();
+    m[el.name] = el.name === 'time' ? el.value : parse(el.value);
+    $('#move-kcal').innerHTML = moveKcal(m);
+  },
+  'plan-text': el => {
+    const v = top();
+    v.text = el.value;
+    v.days = parsePlan(v.text).map(d => { const old = sameWorkout(d); return { ...d, min: old?.min || guessMinutes(d.exercises), old }; });
+    $('#found').innerHTML = planFound(v);
+    $('#take').disabled = !v.days.length;
+  },
+  'plan-min': el => { top().days[el.dataset.i].min = parse(el.value); },
   'recipe-file': async el => {
     const file = el.files[0];
     el.value = '';
@@ -945,6 +1082,30 @@ const FORM = {
   own: f => saveOwn(f, top()),
   quick: f => saveQuick(f, top()),
   recipe: () => saveRecipe(top()),
+  move: async () => {
+    const { m } = top(), fail = t => { $('#form-error').textContent = t; };
+    if (!(m.min > 0 && m.min <= 720)) return fail('Bitte gib eine Dauer zwischen 1 und 720 Minuten ein.');
+    await addMove({ ...m, min: Math.round(m.min), own: m.own ? Math.round(m.own) : null });
+    pop();
+    scrollTo(0, 0);
+    toast(m.id ? 'Gespeichert' : `${m.name} eingetragen`);
+  },
+  workout: async f => {
+    const { w } = top(), name = f.name.value.trim(), min = parse(f.min.value), fail = t => { $('#form-error').textContent = t; };
+    if (!name) return fail('Bitte gib einen Namen ein.');
+    if (!(min > 0 && min <= 720)) return fail('Bitte gib eine Dauer zwischen 1 und 720 Minuten ein.');
+    await put('workouts', { ...w, id: w.id || newId(), t: w.t || Date.now(), name, min: Math.round(min) });
+    pop();
+    toast('Training gespeichert');
+  },
+  steps: async f => {
+    const text = f.steps.value.trim(), n = text ? parseSteps(text) : null, base = parseSteps(f.base.value);
+    if ((text && n === null) || base === null) { $('#form-error').textContent = 'Bitte gib eine Zahl bis 100.000 ein.'; return; }
+    await setDay(S.day, { steps: n });
+    if (base !== stepBase()) await set({ baseSteps: base });
+    pop();
+    toast('Gespeichert');
+  },
   goals: async f => {
     const g = Object.fromEntries(['kcal', 'p', 'c', 'f', 'fib'].map(k => [k, parse(f[k].value)])), water = parse(f.water.value);
     if (!(g.kcal >= 800 && g.kcal <= 8000)) { $('#form-error').textContent = 'Die Kalorien sollten zwischen 800 und 8.000 liegen.'; return; }
@@ -986,6 +1147,51 @@ document.addEventListener('touchend', e => {
   const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
   if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)) { S.day = addDays(S.day, dx < 0 ? 7 : -7); render(); }
 });
+
+// Vom linken Rand nach rechts wischen geht eine Seite zurück, wie auf dem iPhone. Die Seite folgt dem Finger.
+// Eine Web-App auf dem Home-Bildschirm hat diese Geste nicht von selbst.
+let swipe = null;
+function slide(x, ease) {
+  const cam = $('.cam'), cta = $('.cta');
+  document.documentElement.classList.toggle('swiping', x > 0);
+  for (const [el, prop] of cam ? [[cam, 'translate']] : [[app, 'left'], [cta, 'translate']]) {
+    if (!el) continue;
+    el.style.transition = ease ? `${prop} .18s ease-out` : '';
+    el.style[prop] = x ? `${x}px` : '';
+  }
+}
+document.addEventListener('touchstart', e => {
+  const t = e.touches[0];
+  swipe = e.touches.length === 1 && t.clientX <= 30 && (S.stack.length || $('.cam')) && !$('#ask').open ? { x: t.clientX, y: t.clientY, time: e.timeStamp, dx: 0, on: false } : null;
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (!swipe) return;
+  const dx = e.touches[0].clientX - swipe.x, dy = Math.abs(e.touches[0].clientY - swipe.y);
+  if (!swipe.on) {
+    if (dy > 10 && dy > dx) swipe = null;             // senkrecht, also normales Scrollen
+    else if (dx > 10) swipe.on = true;
+  }
+  if (!swipe?.on) return;
+  e.preventDefault();
+  swipe.dx = Math.max(0, dx);
+  slide(swipe.dx);
+}, { passive: false });
+function swipeEnd(e) {
+  const s = swipe;
+  swipe = null;
+  if (!s?.on) return;
+  // Weit genug gezogen oder kurz und schnell geschnippt
+  const go = e.type === 'touchend' && (s.dx > innerWidth * .35 || (s.dx > 50 && s.dx / (e.timeStamp - s.time) > .4));
+  slide(go ? innerWidth : 0, true);
+  setTimeout(() => {
+    if (!go) return slide(0);
+    const cam = $('.cam');
+    slide(0);
+    if (cam) closeCam(); else if (S.stack.length) pop();
+  }, 180);
+}
+document.addEventListener('touchend', swipeEnd);
+document.addEventListener('touchcancel', swipeEnd);
 
 // Über Mitternacht offen geblieben: beim Zurückkommen auf den neuen Tag springen
 document.addEventListener('visibilitychange', () => {

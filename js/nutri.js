@@ -96,8 +96,8 @@ export function reasons(s) {
 
 // ---------- Ziele ----------
 export const ACTIVITY = [
-  [1.4, 'Wenig', 'überwiegend sitzend'], [1.6, 'Normal', 'viel zu Fuß oder 2 bis 3 Mal Sport'],
-  [1.75, 'Aktiv', '4 bis 5 Mal Sport pro Woche'], [1.9, 'Sehr aktiv', 'körperliche Arbeit oder täglich Sport'],
+  [1.4, 'Wenig', 'überwiegend sitzend'], [1.6, 'Normal', 'öfter auf den Beinen'],
+  [1.75, 'Aktiv', 'meist auf den Beinen'], [1.9, 'Sehr aktiv', 'schwere körperliche Arbeit'],
 ];
 export const AIMS = { build: ['Aufbauen', 1.1], keep: ['Halten', 1], lose: ['Abnehmen', .85] };
 
@@ -168,8 +168,9 @@ export function expenditure(days, weights, formula = null) {
 }
 
 // Neue Ziele aus dem gelernten Verbrauch. Der Abstand zwischen Ruhe- und Trainingstag bleibt, höchstens 250 kcal pro Schritt.
-export function adjustGoals(goals, burn, aim, trainShare, floor) {
-  const gap = goals.train.kcal - goals.rest.kcal, wish = burn * AIMS[aim][1] - gap * trainShare;
+// extra: was Training und Bewegung im Schnitt pro Tag schon auf das Ziel am Ruhetag draufgelegt haben
+export function adjustGoals(goals, burn, aim, extra, floor) {
+  const gap = goals.train.kcal - goals.rest.kcal, wish = burn * AIMS[aim][1] - extra;
   const step = Math.max(-250, Math.min(250, wish - goals.rest.kcal));
   const rest = Math.max(Math.round(floor / 50) * 50, Math.round((goals.rest.kcal + step) / 50) * 50);
   const make = (g, kcal) => ({ ...g, kcal, c: carbsFor(kcal, g.p, g.f) });
