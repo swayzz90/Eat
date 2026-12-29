@@ -168,6 +168,11 @@ html.light .field input,html.light .field select{background:rgba(255,255,255,.9)
 .amount label{display:flex;align-items:baseline;justify-content:center;gap:5px;font-size:28px;font-weight:700;letter-spacing:-.02em;cursor:text}
 .amount input{text-align:right;border:0;border-bottom:2px solid var(--line);border-radius:0;background:none;padding:0;font-weight:700;font-size:28px;-webkit-appearance:none;appearance:none;outline:0;}
 .amount input:focus{border-color:var(--ac)}
+.count{display:flex;align-items:center;gap:8px;margin:12px 0 6px;padding-top:12px;border-top:1px solid var(--line)}
+.count .txt{display:flex;flex-direction:column;flex:1;min-width:0}
+.count .add{width:44px;height:44px;flex:none}
+.count input{width:3.2ch;flex:none;text-align:center;border:0;border-bottom:2px solid var(--line);border-radius:0;background:none;padding:0;font-weight:700;font-size:24px;-webkit-appearance:none;appearance:none;outline:0}
+.count input:focus{border-color:var(--ac)}
 .portions,.wrap{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}
 .wrap{margin:0;row-gap:12px}
 html.subpage{overflow-x:hidden}
