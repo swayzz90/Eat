@@ -166,7 +166,10 @@ try {
     await go('Trainingstag'); await go('Anpassen'); await go('Alle Werte selbst festlegen'); await page.fill('[name=kcal]', '3000'); await has('weniger als dein Ziel'); await go('Rest mit Kohlenhydraten'); await has('passen zum Ziel'); await shot('19-ziele-form'); await go('Speichern', true); await has('3.000'); await shot('20-ziele');
   });
   await step('Rezepte: Bibliothek, Filter, eintragen', async () => {
-    await page.locator('.nav button').nth(1).click(); await go('Rezepte', true).catch(() => {}); await page.locator('.seg button').first().click(); await has('Chili con Carne'); await shot('50-rezepte');
+    await page.locator('.nav button').nth(1).click(); await go('Rezepte', true).catch(() => {}); await page.locator('.seg button').first().click(); await has('Wähle oben'); assert.equal(await page.locator('#app .tabs').count(), 0); await shot('49-rezepte-zu');
+    await go('Eigene Rezepte', true); await has('Noch keine eigenen Rezepte'); await go('Rezepte-Vorlagen', true); await has('Chili con Carne'); await shot('50-rezepte');
+    // Die Filterleiste lässt sich nur seitlich bewegen
+    assert.deepEqual(await page.locator('#app .tabs').evaluate(e => [e.scrollHeight - e.clientHeight, e.scrollWidth > e.clientWidth, getComputedStyle(e).overflowY]), [0, true, 'hidden']);
     await go('Vegetarisch'); assert.ok(!(await text()).includes('Chili con Carne')); await go('Alle', true); await page.fill('input[type=search]', 'linsen'); await has('Linsensuppe'); await page.locator('#recipes .row').first().click();
     await has('Zubereitung'); await shot('51-rezept'); await go('Eine Portion mehr'); await go('Favorit'); await go('Essen eintragen'); await has('Berechnet aus den Zutaten'); await go('½ Portion'); await go('Abend', true); await go('Zum Abendessen hinzufügen'); await has('eingetragen'); await has('Heute');
   });
@@ -179,15 +182,15 @@ try {
   });
   await step('Wochenplan und Einkaufsliste', async () => {
     await go('Einplanen'); await go('Mehr'); await shot('54-einplanen'); await go('Abend', true); await go('Einplanen', true); await has('eingeplant'); await has('Abendessen, 1,5 Portionen');
-    await page.locator('[data-do=plan-add]').last().click(); await has('Rezept wählen'); await page.locator('#recipes .row', { hasText: 'Shakshuka' }).click(); await go('Mittag', true); await go('Einplanen', true); await has('Shakshuka'); await shot('55-woche');
+    await page.locator('[data-do=plan-add]').last().click(); await has('Rezept wählen'); await has('Omas Eintopf'); await go('Rezepte-Vorlagen', true); await page.locator('#recipes .row', { hasText: 'Shakshuka' }).click(); await go('Mittag', true); await go('Einplanen', true); await has('Shakshuka'); await shot('55-woche');
     await go('Einkaufsliste'); await has('Kartoffeln'); await page.locator('[role=checkbox]').first().click(); await page.waitForSelector('.done'); await shot('56-einkauf'); await go('Rezepte');
     await page.locator('.nav button').first().click(); await has('Geplant: Omas Eintopf'); await page.locator('.row .main', { hasText: 'Abendessen' }).click(); await page.locator('[data-do=eat-plan]').click(); await has('Omas Eintopf eingetragen'); await page.waitForTimeout(100); assert.equal(await page.locator('[data-do=eat-plan]').count(), 0); await shot('57-geplant'); await go('Heute');
   });
   await step('Rezept-Datei einspielen und Rezept löschen', async () => {
-    await page.locator('.nav button').nth(1).click(); await page.locator('.seg button').first().click(); await go('Eigene'); const file = { mimeType: 'application/json', name: 'r.json' };
+    await page.locator('.nav button').nth(1).click(); await page.locator('.seg button').first().click(); await has('Omas Eintopf'); assert.ok(!(await page.locator('#recipes').innerText()).includes('Chili'), 'nach dem Speichern offen: eigene'); const file = { mimeType: 'application/json', name: 'r.json' };
     await page.setInputFiles('[data-in=recipe-file]', { ...file, buffer: Buffer.from('{"app":"eat"}') }); await has('keine Rezept-Datei'); await page.locator('dialog button', { hasText: 'Okay' }).click();
     await page.setInputFiles('[data-in=recipe-file]', { ...file, buffer: Buffer.from(JSON.stringify({ app: 'eat-rezepte', version: 1, rezepte: [{ name: 'Aus dem Buch', portions: 2, items: [['M713100', 500], ['F503100', 120]], steps: ['Rühren.'] }] })) }); await has('Aus dem Buch');
-    await page.locator('#recipes .row', { hasText: 'Aus dem Buch' }).click(); await go('Löschen'); await page.locator('dialog button', { hasText: 'Löschen' }).click(); await has('Rezept gelöscht'); await page.waitForTimeout(100); assert.ok(!(await page.locator('#recipes').innerText()).includes('Aus dem Buch')); await go('Alle', true); await go('Ziele', true);
+    await page.locator('#recipes .row', { hasText: 'Aus dem Buch' }).click(); await go('Löschen'); await page.locator('dialog button', { hasText: 'Löschen' }).click(); await has('Rezept gelöscht'); await page.waitForTimeout(100); assert.ok(!(await page.locator('#recipes').innerText()).includes('Aus dem Buch')); await shot('50-eigene'); await go('Eigene Rezepte', true); await has('Wähle oben'); await go('Ziele', true);
   });
   await step('Training: Plan einfügen, eintragen, Tagesziel', async () => {
     await page.locator('.nav button').first().click(); const goal = async () => Number((await page.locator('.goal').innerText()).match(/von ([\d.]+)/)[1].replace('.', ''));

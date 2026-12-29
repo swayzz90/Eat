@@ -144,7 +144,8 @@ html.light .field input,html.light .field select{background:rgba(255,255,255,.9)
 .search label:focus-within{outline:2px solid var(--ac)}
 .search input::placeholder{color:var(--ash);opacity:1}
 .search .add{width:50px;height:50px;background:var(--ac);color:var(--on);box-shadow:none!important}
-.tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 12px;padding:4px 16px}
+/* Nur seitlich: mindestens 5px Rand, sonst ragt die Tippfläche der Chips heraus und die Leiste lässt sich hoch und runter ziehen */
+.tabs{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;margin:-2px -16px 10px;padding:6px 16px}
 .tabs::-webkit-scrollbar{display:none}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:4px;border-radius:27px;background:var(--card);border:1px solid var(--rim);box-shadow:var(--edge)}
 .seg button{height:44px;border-radius:22px;font-size:15px;font-weight:600;text-align:center}
@@ -268,7 +269,7 @@ a{color:var(--at)}
 /* Schmale Handys (iPhone SE, große Anzeige) */
 @media (max-width:360px){
   #app{padding-left:12px;padding-right:12px}
-  .tabs{margin:0 -12px 12px;padding:4px 12px}
+  .tabs{margin:-2px -12px 10px;padding:6px 12px}
   .seg button{font-size:13px}
   .macros{gap:10px}.macro{font-size:13px}.macro b{font-size:20px}
   .row .s14{font-size:13px}.row .main{gap:10px}

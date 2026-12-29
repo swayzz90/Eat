@@ -10,18 +10,19 @@ import { KINDS, kindOf, burn, parseSteps, parsePlan, guessMinutes } from './move
 import { startCamera, readPhoto, validEan } from './scan.js';
 import { h, icon, nf, gf, kg, parse, ring, meter, toast, ask } from './ui.js';
 
-export const VERSION = '1.5.0';
+export const VERSION = '1.6.0';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const MEAL_ICONS = ['cup', 'fork', 'bowl', 'apple'];
-const PER_FILTER = [['all', 'Alle'], ['fits', 'Passt heute'], ['protein', 'Viel Protein'], ['light', 'Unter 500 kcal'], ['quick', 'Bis 20 Min.'], ['veg', 'Vegetarisch'], ['fav', 'Favoriten'], ['own', 'Eigene']];
+const PER_FILTER = [['all', 'Alle'], ['fits', 'Passt heute'], ['protein', 'Viel Protein'], ['light', 'Unter 500 kcal'], ['quick', 'Bis 20 Min.'], ['veg', 'Vegetarisch'], ['fav', 'Favoriten']];
+const SOURCES = [['own', 'Eigene Rezepte'], ['lib', 'Rezepte-Vorlagen']];
 const TO_MEAL = ['Zum Frühstück', 'Zum Mittagessen', 'Zum Abendessen', 'Zu den Snacks'];
 const COLORS = ['Orange', 'Blau', 'Grün', 'Violett', 'Rot'];
 const STYLES = [['A', 'Dunkel'], ['B', 'Glas dunkel'], ['C', 'Weiß'], ['D', 'Glas hell']];
 
 // Ansichten: unten die Reiter, darüber ein Stapel aus Unterseiten
 const today = () => dayKey(new Date());
-const S = { tab: 'heute', day: today(), stack: [], range: 7, goalTab: 'rest', recTab: 'list', recQ: '', recF: 'all', planWeek: null, lastToday: today() };
+const S = { tab: 'heute', day: today(), stack: [], range: 7, goalTab: 'rest', recTab: 'list', recQ: '', recF: 'all', recSrc: null, planWeek: null, lastToday: today() };
 const top = () => S.stack.at(-1);
 const nameOf = v => (v ? v.back : { heute: dayTitle(S.day), rezepte: 'Rezepte', verlauf: 'Verlauf', ziele: 'Ziele' }[S.tab]);
 
@@ -360,20 +361,25 @@ function rezepte() {
   ${S.recTab === 'list' ? recipeSearch(S) : S.recTab === 'plan' ? planWeek() : vorlagen()}`;
 }
 const recipeSearch = v => h`<div class="search"><label>${icon('search')}<input type="search" value="${v.recQ}" data-in="rec-q" placeholder="Rezept oder Zutat suchen" aria-label="Rezept oder Zutat suchen" autocomplete="off" autocorrect="off" enterkeyhint="search"></label></div>
-  <div class="tabs" role="group" aria-label="Filter">${PER_FILTER.map(([k, n]) => h`<button class="chip ${v.recF === k && 'on'}" data-do="rec-filter" data-k="${k}" aria-pressed="${String(v.recF === k)}">${n}</button>`)}</div><div id="recipes">${recipeRows(v)}</div>`;
+  <div class="seg" role="group" aria-label="Welche Rezepte" style="margin-bottom:12px">${SOURCES.map(([k, n]) => h`<button class="${v.recSrc === k && 'on'}" data-do="rec-src" data-k="${k}" aria-pressed="${String(v.recSrc === k)}">${n}</button>`)}</div>
+  ${v.recSrc && h`<div class="tabs" role="group" aria-label="Filter">${PER_FILTER.map(([k, n]) => h`<button class="chip ${v.recF === k && 'on'}" data-do="rec-filter" data-k="${k}" aria-pressed="${String(v.recF === k)}">${n}</button>`)}</div>`}<div id="recipes">${recipeRows(v)}</div>`;
 function recipeRows(v) {
+  // Ohne Auswahl bleibt die Liste zu. Wer trotzdem sucht, sucht in allen Rezepten.
+  if (!v.recSrc && !v.recQ.trim()) return h`<p class="empty">Wähle oben, welche Rezepte du sehen willst.</p>`;
+  const from = R.all().filter(r => !v.recSrc || R.isOwn(r) === (v.recSrc === 'own'));
   const goal = goalOf(today()), eaten = total(entriesOf(today())).sum.kcal, left = goal.kcal - eaten;
   const test = {
     all: () => true, fits: (r, p) => p.kcal <= left, protein: (r, p) => p.p >= 30, light: (r, p) => p.kcal < 500, quick: r => r.minutes && r.minutes <= 20,
-    veg: r => r.veg, fav: r => R.isFav(r.id), own: R.isOwn,
+    veg: r => r.veg, fav: r => R.isFav(r.id),
   }[v.recF];
-  const list = R.all().map(r => ({ r, p: R.perPortion(r), s: score(r.items, goal) })).filter(x => test(x.r, x.p) && (!v.recQ.trim() || F.matches(v.recQ, `${x.r.name} ${x.r.items.map(i => i.name).join(' ')}`)))
-    .sort((a, b) => R.isOwn(b.r) - R.isOwn(a.r) || (b.s?.points || 0) - (a.s?.points || 0) || a.r.name.localeCompare(b.r.name, 'de'));
-  const empty = { own: 'Noch keine eigenen Rezepte. Tippe oben auf „Neu“.', fav: 'Tippe bei einem Rezept auf den Stern, dann steht es hier.', fits: `Heute sind noch ${nf(Math.max(0, left))} kcal übrig. Dafür habe ich kein Rezept gefunden.` };
+  const list = from.map(r => ({ r, p: R.perPortion(r), s: score(r.items, goal) })).filter(x => test(x.r, x.p) && (!v.recQ.trim() || F.matches(v.recQ, `${x.r.name} ${x.r.items.map(i => i.name).join(' ')}`)))
+    .sort((a, b) => (b.s?.points || 0) - (a.s?.points || 0) || a.r.name.localeCompare(b.r.name, 'de'));
+  const none = v.recSrc === 'own' && !from.length && 'Noch keine eigenen Rezepte. Tippe oben auf „Neu“.';
+  const empty = { fav: 'Tippe bei einem Rezept auf den Stern, dann steht es hier.', fits: `Heute sind noch ${nf(Math.max(0, left))} kcal übrig. Dafür habe ich kein Rezept gefunden.` };
   return h`<div class="stack">${v.recF === 'fits' && list.length > 0 && h`<p class="note">Heute sind noch ${nf(left)} kcal übrig.</p>`}
   ${list.length ? h`<section class="card flat">${list.map(({ r, p, s }) => h`<button class="row link" data-do="recipe" data-id="${r.id}"><span class="txt"><span class="name">${r.name}</span><span class="s14 muted">${nf(p.kcal)} kcal · ${nf(p.p)} g Protein${r.minutes && ` · ${r.minutes} Min.`}</span></span>${points(s)}</button>`)}</section>`
-    : h`<p class="empty">${(!v.recQ.trim() && empty[v.recF]) || (R.all().length ? 'Kein Rezept gefunden.' : 'Die Rezepte laden noch.')}</p>`}
-  ${v.recF === 'own' && h`<label class="btn soft" style="position:relative">Rezept-Datei einspielen<input type="file" accept="application/json,.json" data-in="recipe-file" style="position:absolute;inset:0;opacity:0;width:100%;height:100%" aria-label="Rezept-Datei wählen"></label>`}</div>`;
+    : h`<p class="empty">${none || (!v.recQ.trim() && empty[v.recF]) || (R.all().length ? 'Kein Rezept gefunden.' : 'Die Rezepte laden noch.')}</p>`}
+  ${v.recSrc === 'own' && h`<label class="btn soft" style="position:relative">Rezept-Datei einspielen<input type="file" accept="application/json,.json" data-in="recipe-file" style="position:absolute;inset:0;opacity:0;width:100%;height:100%" aria-label="Rezept-Datei wählen"></label>`}</div>`;
 }
 
 const servings = x => `${nf(x, 1)} ${x === 1 ? 'Portion' : 'Portionen'}`;
@@ -426,6 +432,7 @@ async function saveRecipe(v) {
   if (r.items.some(i => !(i.g > 0))) return fail('Bei einer Zutat fehlt die Menge.');
   const veg = r.items.every(i => /^bls:/.test(i.foodId || '') && !/^bls:[TUVWXY]/.test(i.foodId));
   const saved = await R.save({ ...r, name: r.name.trim(), veg, minutes: r.minutes || null, weight: r.weight || undefined, source: (r.source || '').trim(), steps: v.steps.split('\n').map(x => x.trim()).filter(Boolean) });
+  S.recSrc = 'own';
   S.stack.pop();
   if (top()?.type === 'recipe') Object.assign(top(), { id: saved.id, cook: saved.portions, back: 'Rezept' }); else S.stack.push({ type: 'recipe', back: 'Rezept', id: saved.id, cook: saved.portions });
   render();
@@ -946,6 +953,7 @@ const DO = {
   'delete-template': async () => { const t = data.templates.get(top().id); S.stack.pop(); await del('templates', t.id); render(); toast(`${t.name} gelöscht`, 'Rückgängig', async () => { await put('templates', t); render(); }); },
   // Rezepte
   'rec-tab': d => { S.recTab = d.k; render(); },
+  'rec-src': d => { const v = top() || S, y = scrollY; v.recSrc = v.recSrc === d.k ? null : d.k; v.recF = 'all'; render(); scrollTo(0, y); },
   'rec-filter': d => { const v = top() || S; v.recF = d.k; const x = $('.tabs').scrollLeft; render(); $('.tabs').scrollLeft = x; },
   recipe: d => {
     const v = top();
@@ -973,7 +981,7 @@ const DO = {
   'paste-take': () => { const v = top(), list = v.found.filter(x => x.food); v.r.items.push(...list.map(x => R.itemOf(x.food, x.g))); pop(); toast(`${list.length} ${list.length === 1 ? 'Zutat' : 'Zutaten'} übernommen`); },
   // Wochenplan
   'plan-move': d => { S.planWeek = addDays(weekStart(), Number(d.n)); render(); },
-  'plan-add': d => push({ type: 'planPick', back: 'Rezepte', day: d.day, recQ: '', recF: 'all' }),
+  'plan-add': d => push({ type: 'planPick', back: 'Rezepte', day: d.day, recQ: '', recF: 'all', recSrc: R.all().some(R.isOwn) ? 'own' : 'lib' }),
   'plan-recipe': () => push({ type: 'schedule', back: 'Einplanen', id: top().id, day: today(), meal: R.byId(top().id).meals[0] ?? 1, portions: 1 }),
   sched: d => { const v = top(), x = $('.tabs').scrollLeft; if (d.k === 'day') v.day = d.v; else v.portions = Math.max(.5, v.portions + Number(d.v)); render(); $('.tabs').scrollLeft = x; },
   'plan-save': async () => {
