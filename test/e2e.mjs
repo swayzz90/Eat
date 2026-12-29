@@ -31,7 +31,7 @@ let offline = false;
 await ctx.route(/openfoodfacts\.org/, r => {
   if (offline) return r.abort();
   const u = r.request().url(), headers = { 'access-control-allow-origin': '*' };
-  if (u.includes('/search?')) return r.fulfill({ headers, json: { hits: [quark, { ...quark, code: '99999999', product_name: '<img src=x onerror=alert(1)>' }] } });
+  if (u.includes('/search?')) return r.fulfill({ headers, json: { hits: [{ ...quark, code: '4000000099999' }, { ...quark, code: '99999999', product_name: '<img src=x onerror=alert(1)>' }] } });
   return u.includes(EAN) ? r.fulfill({ headers, json: { product: quark } }) : r.fulfill({ status: 404, headers, json: { status: 0 } });
 });
 
@@ -68,10 +68,14 @@ try {
     await go('Rückgängig'); await page.waitForTimeout(150); await go('Heute');
     assert.match(await text(), /27\d von/);
   });
+  await step('Markenprodukte beim Tippen', async () => {
+    await go('Mittagessen eintragen'); await page.fill('input[type=search]', 'ehrmann high protein pudding'); await page.locator('#results .row', { hasText: /ehrmann/i }).first().waitFor(); await shot('07-marken');
+    await page.locator('#results .row .main', { hasText: /ehrmann/i }).first().click(); await has('kcal pro 100'); await go('Suche'); await go('Heute');
+  });
   await step('Online-Suche, fremder Text bleibt Text', async () => {
     await go('Mittagessen eintragen'); await page.fill('input[type=search]', 'magerquark milbona'); await page.keyboard.press('Enter');
     await has('Aus Open Food Facts'.slice(4)); await has('<img src=x'); await shot('06-online');
-    await page.locator('.row', { hasText: 'Milbona' }).first().locator('.main').click(); await has('Open Food Facts, von Nutzern');
+    await page.locator('#results .lab:text("Online bei Open Food Facts") + section .row', { hasText: 'Milbona' }).first().locator('.main').click(); await has('Open Food Facts, von Nutzern');
     await go('Ganze Packung'); await go('Favorit'); assert.equal(await page.inputValue('#amount'), '500');
     await go('Abend', true); await go('Zum Abendessen hinzufügen'); await has('335 von');
   });
@@ -268,7 +272,9 @@ try {
   await step('Neustart ohne Internet', async () => {
     await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForTimeout(300); offline = true; server.closeAllConnections(); server.close();
     await page.reload(); await has('Heute'); assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.style, document.documentElement.dataset.color]), ['D', '3']); await has('82,1 kg');
-    await go('Frühstück eintragen'); await page.fill('input[type=search]', 'banane'); await has('Banane'); await go('Markenprodukte online'); await has('nicht erreichbar');
+    await go('Frühstück eintragen'); await page.fill('input[type=search]', 'banane'); await has('Banane');
+    await page.fill('input[type=search]', 'milbona skyr'); await page.locator('#results .row', { hasText: /milbona/i }).first().waitFor(); /* Produktliste aus dem Speicher */
+    await go('Online suchen'); await has('nicht erreichbar');
   });
   assert.deepEqual(errors, []);
   console.log('Alles in Ordnung');
