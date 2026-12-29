@@ -10,7 +10,7 @@ import { KINDS, kindOf, burn, parseSteps, parsePlan, guessMinutes } from './move
 import { startCamera, readPhoto, validEan } from './scan.js';
 import { h, icon, nf, gf, kg, parse, ring, meter, toast, ask } from './ui.js';
 
-export const VERSION = '1.6.0';
+export const VERSION = '1.7.0';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const MEAL_ICONS = ['cup', 'fork', 'bowl', 'apple'];
@@ -207,10 +207,15 @@ const startAmount = f => f.lastG || f.portions?.[0]?.g || 100;
 // ---------- Lebensmittel ----------
 function openFood(food, meal_, extra = {}) {
   const g = extra.entry ? extra.entry.g : startAmount(food);
-  push({ type: 'food', back: 'Zurück', pick: top()?.pick, food, meal: meal_, g, step: stepFor(food, g), ...extra });
+  push({ type: 'food', back: 'Zurück', pick: top()?.pick, food, meal: meal_, g, per: perFor(food, g), ...extra });
 }
 // Plus und Minus zählen in Portionen, wenn die Menge ein Vielfaches davon ist, sonst in 10er-Schritten
-const stepFor = (f, g) => (f.portions || []).find(p => p.g && Math.abs(g / p.g - Math.round(g / p.g)) < 1e-6 && g / p.g <= 10)?.g || 10;
+// Gezählt wird in einer Portion (Ei, Scheibe, Becher): die erste, deren Vielfaches die Menge ist, sonst die erste
+const whole = n => n >= 1 && Math.abs(n - Math.round(n)) < 1e-6;
+const perFor = (f, g) => { const list = (f.portions || []).filter(p => p.g); return (list.find(p => whole(g / p.g) && g / p.g <= 20) || list[0])?.g || null; };
+const perName = v => (v.food.portions || []).find(p => p.g === v.per)?.n.replace(/^1 /, '');
+const countText = v => (v.g ? nf(v.g / v.per, 1).replace('.', '') : '');
+const counter = v => h`<div class="count"><span class="txt"><span class="name">Anzahl</span><span class="s14 muted" id="count-name">${perName(v)}</span></span><button class="add" data-do="count-less" aria-label="Ein Stück weniger">${icon('minus')}</button><input id="count" inputmode="decimal" value="${countText(v)}" data-in="count" aria-label="Anzahl" maxlength="4" autocomplete="off"><button class="add" data-do="count-more" aria-label="Ein Stück mehr">${icon('plus')}</button></div>`;
 function food(v) {
   const f = v.food, unit = f.unit || 'g', s = foodScore(f, goalOf(S.day)), ready = known(f.n.kcal);
   return h`${backBar(h`<button class="pill round ${data.foods.get(f.id)?.fav && 'on'}" data-do="fav" aria-pressed="${String(!!data.foods.get(f.id)?.fav)}" aria-label="Favorit">${icon('star')}</button>`)}
@@ -220,6 +225,7 @@ function food(v) {
   <section class="card">
     <div class="amount"><button class="add" data-do="less" aria-label="Weniger">${icon('minus')}</button><label><input id="amount" inputmode="decimal" value="${nf(v.g, 1).replace('.', '')}" data-in="amount" aria-label="Menge in ${unit === 'g' ? 'Gramm' : 'Milliliter'}" maxlength="6" autocomplete="off" style="width:${digits(v.g)}">${unit}</label><button class="add" data-do="more" aria-label="Mehr">${icon('plus')}</button></div>
     <div class="portions" id="portions">${portionChips(v)}</div>
+    ${v.per && counter(v)}
     <div id="nut">${foodNut(v)}</div>
   </section>
   <section class="card" style="padding-top:8px;padding-bottom:8px"><details><summary>Vitamine und Mineralstoffe${icon('right')}</summary><div id="mic">${foodMic(v)}</div></details></section>
@@ -230,15 +236,23 @@ function food(v) {
 }
 const saveLabel = v => (!known(v.food.n.kcal) ? 'Erst Kalorien ergänzen' : v.pick ? (v.pick.template ? 'Zur Vorlage hinzufügen' : 'Zum Rezept hinzufügen') : v.entry ? 'Speichern' : `${TO_MEAL[v.meal]} hinzufügen`);
 const mealSeg = m => h`<div class="seg" role="group" aria-label="Mahlzeit">${MEALS_SHORT.map((n, i) => h`<button class="${i === m && 'on'}" data-do="set-meal" data-meal="${i}" aria-pressed="${String(i === m)}">${n}</button>`)}</div>`;
-const portionChips = v => h`${(v.food.portions || []).map(p => h`<button class="chip ${v.g === p.g && 'on'}" data-do="portion" data-g="${p.g}">${p.n} (${nf(p.g, 1)} ${v.food.unit || 'g'})</button>`)}<button class="chip ${v.g === 100 && 'on'}" data-do="portion" data-g="100">100 ${v.food.unit || 'g'}</button>`;
+const portionChips = v => {
+  const chosen = p => v.per === p.g && whole(v.g / p.g);
+  return h`${(v.food.portions || []).map(p => h`<button class="chip ${chosen(p) && 'on'}" data-do="portion" data-per="1" data-g="${p.g}">${p.n} (${nf(p.g, 1)} ${v.food.unit || 'g'})</button>`)}<button class="chip ${v.g === 100 && !(v.food.portions || []).some(chosen) && 'on'}" data-do="portion" data-g="100">100 ${v.food.unit || 'g'}</button>`;
+};
 const foodNut = v => { const t = total([{ n: v.food.n, g: v.g || 0 }]); return nutrients(t.sum, t.miss, 1); };
 const foodMic = v => { const t = total([{ n: v.food.n, g: v.g || 0 }]); return micros(t.sum, t.miss, 1); };
 // Das Feld ist so breit wie die Zahl, damit die Einheit direkt dahinter steht
 const digits = text => `${Math.max(2, String(text).length) + .3}ch`;
+// typing: das Feld, in dem gerade getippt wird, bleibt wie es ist
 function amountChanged(v, typing) {
   const input = $('#amount');
-  if (!typing) input.value = nf(v.g, 1).replace('.', '');
+  if (typing !== 'amount') input.value = v.g ? nf(v.g, 1).replace('.', '') : '';
   input.style.width = digits(input.value);
+  if (v.per) {
+    if (typing !== 'count') $('#count').value = countText(v);
+    $('#count-name').textContent = perName(v);
+  }
   $('#portions').innerHTML = portionChips(v);
   $('#nut').innerHTML = foodNut(v);
   $('#mic').innerHTML = foodMic(v);
@@ -892,9 +906,16 @@ const DO = {
   quick: () => push({ type: 'quick', back: 'Schnelleintrag', meal: top().meal }),
   fix: () => { const v = top(); push({ type: 'own', back: 'Produkt', meal: v.meal, pick: v.pick, food: v.food }); },
   fav: async () => { const v = top(), f = data.foods.get(v.food.id) || v.food; await put('foods', { ...f, fav: !f.fav }); toast(f.fav ? 'Aus den Favoriten entfernt' : 'Zu den Favoriten hinzugefügt'); const y = scrollY; keepAmount(v); render(); scrollTo(0, y); },
-  less: () => { const v = top(); v.g = Math.max(v.step === 10 ? 1 : v.step, tidy(v.g - v.step)); amountChanged(v); },
-  more: () => { const v = top(); v.g = Math.min(5000, tidy(v.g + v.step)); amountChanged(v); },
-  portion: d => { const v = top(); v.g = Number(d.g); v.step = v.g === 100 ? 10 : v.g; amountChanged(v); },
+  less: () => { const v = top(); v.g = Math.max(1, tidy(v.g - 10)); amountChanged(v); },
+  more: () => { const v = top(); v.g = Math.min(5000, tidy(v.g + 10)); amountChanged(v); },
+  'count-less': () => { const v = top(), n = v.g / v.per; if (n > 1) v.g = tidy(v.per * Math.max(1, Math.ceil(n - 1e-6) - 1)); amountChanged(v); },
+  'count-more': () => { const v = top(), n = v.g / v.per; v.g = Math.min(5000, tidy(v.per * (Math.floor(n + 1e-6) + 1))); amountChanged(v); },
+  // Beim Wechsel der Größe (Ei M oder L) bleibt die Anzahl stehen
+  portion: d => {
+    const v = top(), g = Number(d.g);
+    if (d.per) { const n = v.g / v.per; v.per = g; v.g = tidy(g * (whole(n) ? Math.round(n) : 1)); } else v.g = g;
+    amountChanged(v);
+  },
   'set-meal': (d, el) => {
     const v = top(); v.meal = Number(d.meal);
     choose(el);
@@ -1099,7 +1120,8 @@ async function backup() {
 const IN = {
   day: el => { if (el.value) { S.day = el.value; render(); } },
   q: el => { const v = top(); v.q = el.value; v.online = null; v.error = null; redraw(v); },
-  amount: el => { const v = top(), g = parse(el.value); v.g = g && g <= 5000 ? g : 0; amountChanged(v, true); },
+  amount: el => { const v = top(), g = parse(el.value); v.g = g && g <= 5000 ? g : 0; amountChanged(v, 'amount'); },
+  count: el => { const v = top(), g = tidy((parse(el.value) || 0) * v.per); v.g = g <= 5000 ? g : 0; amountChanged(v, 'count'); },
   'copy-meal': async el => { if (!el.value) return; const day = el.value, m = Number(el.dataset.meal), items = mealItems(S.day, m); el.value = ''; await addCopies(items, day, m, `Kopiert auf ${dayShort(day)}`); },
   'rec-q': el => { const v = top() || S; v.recQ = el.value; $('#recipes').innerHTML = recipeRows(v); },
   draft: el => {
@@ -1232,8 +1254,9 @@ document.addEventListener('click', e => { const el = e.target.closest('[data-do]
 document.addEventListener('input', e => { const k = e.target.dataset?.in; if (k && !CHANGE_ONLY.has(k)) IN[k](e.target); });
 document.addEventListener('change', e => { const k = e.target.dataset?.in; if (CHANGE_ONLY.has(k)) guard(IN[k](e.target)); });
 document.addEventListener('submit', e => { const k = e.target.dataset.form; if (k) { e.preventDefault(); guard(FORM[k](e.target)); } });
-document.addEventListener('focusin', e => { if (e.target.id === 'amount') e.target.select(); });
-document.addEventListener('focusout', e => { if (e.target.id === 'amount' && top()?.type === 'food') { const v = top(); if (!v.g) { v.g = startAmount(v.food); amountChanged(v); } v.step = stepFor(v.food, v.g); } });
+const AMOUNTS = ['amount', 'count'];
+document.addEventListener('focusin', e => { if (AMOUNTS.includes(e.target.id)) e.target.select(); });
+document.addEventListener('focusout', e => { if (AMOUNTS.includes(e.target.id) && top()?.type === 'food') { const v = top(); if (!v.g) { v.g = v.per || startAmount(v.food); amountChanged(v); } } });
 
 // Woche wischen
 let sx = null, sy;

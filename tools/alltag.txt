@@ -68,7 +68,7 @@ E111100|Ei, roh|1 Ei (M)=53;1 Ei (L)=60|hühnerei|
 E111132|Ei, gekocht|1 Ei (M)=53;1 Ei (L)=60|hühnerei frühstücksei|
 E113100|Eiklar|1 Stück=33|eiweiß|
 E112100|Eigelb|1 Stück=19|eidotter|
-Y720143|Rührei|2 Eier=120||
+Y720143|Rührei|1 Portion (2 Eier)=120;1 Ei=60||
 Y710142|Spiegelei|1 Stück=50||
 M713100|Magerquark|1 Becher=250;1 halber Becher=125;1 Esslöffel=30|quark topfen speisequark|
 M713300|Quark 20 % Fett|1 halber Becher=125|speisequark topfen|

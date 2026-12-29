@@ -165,6 +165,21 @@ try {
   await step('Ziele von Hand', async () => {
     await go('Trainingstag'); await go('Anpassen'); await go('Alle Werte selbst festlegen'); await page.fill('[name=kcal]', '3000'); await has('weniger als dein Ziel'); await go('Rest mit Kohlenhydraten'); await has('passen zum Ziel'); await shot('19-ziele-form'); await go('Speichern', true); await has('3.000'); await shot('20-ziele');
   });
+  await step('Stückzahl bei Eiern', async () => {
+    await page.locator('.nav button').first().click(); await go('Frühstück eintragen'); await page.fill('input[type=search]', 'ei roh'); await page.locator('.row .main', { hasText: 'Ei, roh' }).first().click();
+    const both = async () => [await page.inputValue('#amount'), await page.inputValue('#count')];
+    assert.deepEqual(await both(), ['53', '1']);
+    await go('Ein Stück mehr'); await go('Ein Stück mehr'); assert.deepEqual(await both(), ['159', '3']);
+    await go('1 Ei (L)'); assert.deepEqual(await both(), ['180', '3']);
+    await go('Ein Stück weniger'); assert.deepEqual(await both(), ['120', '2']);
+    await page.fill('#count', '4'); assert.equal(await page.inputValue('#amount'), '240');
+    await page.fill('#amount', '90'); assert.equal(await page.inputValue('#count'), '1,5');
+    await go('Ein Stück mehr'); assert.deepEqual(await both(), ['120', '2']);
+    await page.fill('#count', ''); await page.locator('#count').blur(); assert.deepEqual(await both(), ['60', '1']);
+    await page.fill('#count', '3'); await go('1 Ei (M)'); await page.locator('#count').blur(); await shot('46-stueck'); await go('Zum Frühstück hinzufügen'); await has('eingetragen');
+    await page.locator('.row .main', { hasText: 'Frühstück' }).click(); await page.locator('.row .main', { hasText: 'Ei, roh' }).click(); assert.deepEqual(await both(), ['159', '3']);
+    await page.locator('[data-do=remove]').click(); await go('Heute'); await go('Ziele', true);
+  });
   await step('Rezepte: Bibliothek, Filter, eintragen', async () => {
     await page.locator('.nav button').nth(1).click(); await go('Rezepte', true).catch(() => {}); await page.locator('.seg button').first().click(); await has('Wähle oben'); assert.equal(await page.locator('#app .tabs').count(), 0); await shot('49-rezepte-zu');
     await go('Eigene Rezepte', true); await has('Noch keine eigenen Rezepte'); await go('Rezepte-Vorlagen', true); await has('Chili con Carne'); await shot('50-rezepte');
