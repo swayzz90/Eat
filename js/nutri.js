@@ -104,15 +104,19 @@ export const AIMS = { build: ['Aufbauen', 1.1], keep: ['Halten', 1], lose: ['Abn
 // Kohlenhydrate füllen auf, was nach Protein und Fett übrig bleibt.
 export const carbsFor = (kcal, p, f) => Math.max(0, Math.round((kcal - 4 * p - 9 * f) / 4));
 
-// Grundumsatz nach Mifflin-St Jeor, mal Aktivität, mal Ziel. Protein 1,8 g pro kg, Fett rund 28 % der Energie.
+// Aus Kalorien und Protein folgt der Rest: Fett 25 % der Energie beim Auf- und Abnehmen und 30 % beim Halten,
+// Ballaststoffe 14 g je 1.000 kcal (mindestens 30 g), Kohlenhydrate füllen auf.
+export function fromProtein(kcal, p, aim) {
+  const f = Math.round(kcal * (aim === 'keep' ? .3 : .25) / 9 / 5) * 5;
+  return { kcal, p, f, c: carbsFor(kcal, p, f), fib: Math.max(30, Math.round(kcal * .014)) };
+}
+
+// Grundumsatz nach Mifflin-St Jeor, mal Aktivität, mal Ziel. Protein 1,8 g pro kg.
 export function suggest({ sex, age, height, weight, activity, aim }) {
   const base = baseRate({ sex, age, height, weight });
   const kcal = Math.round(base * activity * AIMS[aim][1] / 50) * 50;
-  const make = k => {
-    const p = Math.round(1.8 * weight / 5) * 5, f = Math.round(kcal * .28 / 9 / 5) * 5;
-    return { kcal: k, p, f, c: carbsFor(k, p, f), fib: 30 };
-  };
-  return { rest: make(kcal), train: make(kcal + 300) };
+  const rest = fromProtein(kcal, Math.round(1.8 * weight / 5) * 5, aim);
+  return { rest, train: { ...rest, kcal: kcal + 300, c: carbsFor(kcal + 300, rest.p, rest.f) } };
 }
 export const DEFAULT_GOALS = {
   rest: { kcal: 2400, p: 145, f: 75, c: 286, fib: 30 },

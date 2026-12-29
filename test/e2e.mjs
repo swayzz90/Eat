@@ -156,8 +156,14 @@ try {
     await go('Ziele', true); await go('Kalorien auf Mahlzeiten'); await page.fill('[name=s0]', '30'); await has('es müssen 100 % sein'); await go('Speichern', true); await has('zusammen 100 ergeben');
     await page.fill('[name=s2]', '28'); await has('Am Ruhetag'); await shot('44-verteilen'); await go('Speichern', true); await has('Gespeichert');
   });
+  await step('Ziele aus Kalorien und Protein', async () => {
+    await go('Anpassen'); await page.fill('[name=kcal]', '2600'); await page.fill('[name=p]', '170'); await go('Aufbauen'); await has('323 g'); await has('Am Trainingstag'); await shot('18-ziele-rechnen');
+    await go('Speichern', true); await has('2.600'); await has('170 g'); await has('323 g');
+    const g = await page.evaluate(async () => (await import('./js/store.js')).data.settings.goals);
+    assert.deepEqual([g.rest.f, g.rest.c, g.train.p, g.train.f, g.train.kcal - g.rest.kcal], [70, 323, 170, 70, 300]);
+  });
   await step('Ziele von Hand', async () => {
-    await go('Trainingstag'); await go('Anpassen'); await page.fill('[name=kcal]', '3000'); await has('weniger als dein Ziel'); await go('Rest mit Kohlenhydraten'); await has('passen zum Ziel'); await shot('19-ziele-form'); await go('Speichern', true); await has('3.000'); await shot('20-ziele');
+    await go('Trainingstag'); await go('Anpassen'); await go('Alle Werte selbst festlegen'); await page.fill('[name=kcal]', '3000'); await has('weniger als dein Ziel'); await go('Rest mit Kohlenhydraten'); await has('passen zum Ziel'); await shot('19-ziele-form'); await go('Speichern', true); await has('3.000'); await shot('20-ziele');
   });
   await step('Rezepte: Bibliothek, Filter, eintragen', async () => {
     await page.locator('.nav button').nth(1).click(); await go('Rezepte', true).catch(() => {}); await page.locator('.seg button').first().click(); await has('Chili con Carne'); await shot('50-rezepte');
@@ -214,6 +220,16 @@ try {
     await touch('touchStart', 8, 400); for (const x of [40, 80, 130, 180]) await touch('touchMove', x, 400); await touch('touchCancel'); await page.waitForTimeout(350);
     assert.equal(await title(), 'Heute');
     await go('Ziele', true); assert.ok(!(await text()).includes('Backup')); await shot('71-ziele'); await go('Einstellungen');
+  });
+  await step('Backup-Erinnerung nach 7 Tagen', async () => {
+    await page.locator('[data-do=back]').click(); await page.locator('.nav button').first().click(); assert.ok(!(await text()).includes('Backup'));
+    const old = () => page.evaluate(async () => { const { set } = await import('./js/store.js'); await set({ firstUse: '2026-01-01', lastBackup: null, backupAsked: null }); });
+    await old(); await page.reload(); await has('Backup speichern?'); await shot('72-backup-fenster', false);
+    await page.locator('dialog button', { hasText: 'Später' }).click(); await page.reload(); await page.waitForTimeout(500);
+    assert.equal(await page.locator('#ask[open]').count(), 0, 'nach Später erst in 7 Tagen wieder');
+    await old(); await page.reload(); await has('Backup speichern?'); await page.evaluate(() => { navigator.canShare = undefined; });
+    await Promise.all([page.waitForEvent('download'), page.locator('dialog button', { hasText: 'Jetzt sichern' }).click()]); await has('Backup erstellt');
+    await go('Einstellungen');
   });
   await step('Backup sichern und einspielen', async () => {
     await page.evaluate(() => { navigator.canShare = undefined; });

@@ -57,12 +57,13 @@ export function toast(text, action, run) {
 }
 
 // Rückfrage. Liefert true/false, mit Eingabefeld den Text oder null.
-export function ask({ title, text = '', ok, cancel = 'Abbrechen', input = null }) {
+// onOk läuft noch im Tipp selbst, das braucht das Teilen-Menü des iPhones.
+export function ask({ title, text = '', ok, cancel = 'Abbrechen', input = null, onOk = null }) {
   const d = document.getElementById('ask');
   d.innerHTML = h`<form method="dialog"><h2>${title}</h2>${text && h`<p>${text}</p>`}${input && h`<label class="field">${input.label}<input name="v" value="${input.value ?? ''}" type="${input.type || 'text'}" ${input.mode && h`inputmode="${input.mode}"`} maxlength="60" autocomplete="off"></label>`}<div class="acts">${cancel && h`<button class="btn soft" value="no" type="button">${cancel}</button>`}<button class="btn" value="yes">${ok}</button></div></form>`;
   return new Promise(res => {
     let answer = input ? null : false;
-    d.querySelector('form').onsubmit = () => { answer = input ? d.querySelector('input').value.trim() : true; };
+    d.querySelector('form').onsubmit = () => { answer = input ? d.querySelector('input').value.trim() : true; onOk?.(); };
     const no = d.querySelector('[value=no]');
     if (no) no.onclick = () => d.close();
     d.onclose = () => res(answer);

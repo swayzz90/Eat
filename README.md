@@ -6,7 +6,7 @@ Kalorien und Nährwerte zählen, kostenlos und ohne Konto. Alle Daten bleiben au
 - Eigene Produkte, Schnelleintrag, eigene Vorlagen, Mahlzeiten vom Vortag übernehmen
 - Protein, Kohlenhydrate, Fett, dazu Ballaststoffe, Zucker, Salz, Vitamine und Mineralstoffe
 - Punkte von 1 bis 15 für Lebensmittel, Mahlzeiten und Tage
-- Eigene Ziele für Ruhe- und Trainingstage, Wasser, Gewicht mit Trend, Verlauf, Backup als Datei
+- Eigene Ziele für Ruhe- und Trainingstage, Wasser, Gewicht mit Trend, Verlauf, Backup als Datei mit Erinnerung alle 7 Tage
 - Wochenbericht, Suche nach guten Nährstoffquellen, Verbrauch, der aus Essen und Gewicht mitlernt
 - Rezepte: Bibliothek mit 32 Rezepten, eigene Rezepte, Zutatenlisten einfügen, Wochenplan mit Einkaufsliste
 - Training und Aktivitäten: Trainingstage aus der Gym-App einfügen, Joggen, Inliner und mehr mit geschätztem Verbrauch, Schritte; das Tagesziel passt sich an
