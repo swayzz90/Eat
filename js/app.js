@@ -1,5 +1,5 @@
 import {
-  EXTRAS, MICROS, MEALS, MEALS_SHORT, ACTIVITY, AIMS, KEYS, known, total, score, foodScore, reasons, carbsFor, suggest,
+  EXTRAS, MICROS, MEALS, MEALS_SHORT, ACTIVITY, AIMS, KEYS, known, total, score, foodScore, reasons, carbsFor, fromProtein, suggest,
   NUTRIENTS, DEFAULT_SHARES, refOf, sources, weekReport, expenditure, adjustGoals, baseRate,
   mealFor, mealBudgets, trend, dayKey, dayDate, addDays, daysBetween, weekOf,
 } from './nutri.js';
@@ -10,7 +10,7 @@ import { KINDS, kindOf, burn, parseSteps, parsePlan, guessMinutes } from './move
 import { startCamera, readPhoto, validEan } from './scan.js';
 import { h, icon, nf, gf, kg, parse, ring, meter, toast, ask } from './ui.js';
 
-export const VERSION = '1.4.3';
+export const VERSION = '1.5.0';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const MEAL_ICONS = ['cup', 'fork', 'bowl', 'apple'];
@@ -61,6 +61,9 @@ function heute() {
   const left = goal.kcal - Math.round(t.kcal), budgets = mealBudgets(goal.kcal, set_.shares);
   const water = info.water || 0, mv = moveOf(S.day);
   const macro = (name, k, cls) => h`<div class="macro"><span>${name}</span><span><b>${nf(t[k])}</b> / ${nf(goal[k])} g</span>${meter(t[k] / goal[k], cls)}</div>`;
+  // Zucker und Salz sind Obergrenzen (EU-Referenzmenge 90 g, DGE höchstens 6 g). Ohne jede Angabe steht ein Strich da.
+  const miss = total(entries).miss;
+  const extra = (name, k, max, digits = 0) => { const none = entries.length && miss[k] >= entries.length; return h`<div class="macro"><span>${name}</span><span><b>${none ? '–' : nf(t[k], digits)}</b> / ${nf(max)} g</span>${meter(t[k] / max, 'x')}</div>`; };
   return h`
   <header class="head"><h1>${dayTitle(S.day)}</h1><div class="tools"><label class="date">${dayDate(S.day).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}${icon('cal')}<input type="date" value="${S.day}" data-in="day" aria-label="Tag wählen"></label>${gear()}</div></header>
   <div class="week" id="week" role="group" aria-label="Woche">${weekOf(S.day).map(d => {
@@ -69,11 +72,10 @@ function heute() {
   })}</div>
   <div class="stack">
   ${!set_.goalsSet && h`<section class="card"><div class="stack"><h2>Willkommen bei Eat</h2><p class="muted s15">Mit Größe, Gewicht und Ziel rechne ich deine Tageswerte aus. Bis dahin gelten 2.400 kcal als Platzhalter.</p><button class="btn soft" data-do="profile">Ziele einrichten</button></div></section>`}
-  ${backupDue() && h`<section class="card between"><span class="s15">${set_.lastBackup ? `Letztes Backup vor ${daysBetween(dayKey(new Date(set_.lastBackup)), today())} Tagen` : 'Du hast noch kein Backup'}</span><button class="chip" data-do="backup">Jetzt sichern</button></section>`}
   <section class="card goal" aria-label="Tagesziel">
     <div class="up"><button data-do="details" aria-label="Alle Nährwerte des Tages"><span class="big">${nf(Math.abs(left))}</span><br><span class="s15 muted">${left >= 0 ? 'kcal übrig' : 'kcal über dem Ziel'}</span></button>
     <div class="right"><button class="chip ${(mv.credit > 0 || mv.flat > 0) && 'on'}" data-do="move" aria-label="Training und Bewegung">${mv.credit > 0 ? `+${nf(mv.credit + mv.flat)} kcal` : mv.flat ? 'Trainingstag' : 'Ruhetag'}</button><span class="s14 muted">${nf(t.kcal)} von ${nf(goal.kcal)}</span></div></div>
-    <button class="open macros" data-do="details" aria-label="Alle Nährwerte des Tages">${macro('Protein', 'p')}${macro('Kohlenh.', 'c', 'c')}${macro('Fett', 'f', 'f')}</button>
+    <button class="open macros" data-do="details" aria-label="Alle Nährwerte des Tages">${macro('Protein', 'p')}${macro('Kohlenh.', 'c', 'c')}${macro('Fett', 'f', 'f')}${extra('Ballaststoffe', 'fib', goal.fib)}${extra('Zucker', 'sug', 90)}${extra('Salz', 'salt', 6, 1)}</button>
   </section>
   <section class="card flat" aria-label="Mahlzeiten">${MEALS.map((name, m) => {
     const items = entries.filter(e => e.meal === m), k = total(items).sum.kcal, s = score(items, goal);
@@ -86,11 +88,25 @@ function heute() {
   </section></div>`;
 }
 
+// Alle 7 Tage fragt ein Fenster nach dem Backup, gezählt ab dem letzten Backup oder der letzten Frage.
 const backupDue = () => {
-  if (data.entries.size < 10) return false;
-  const last = data.settings.lastBackup;
-  return !last || daysBetween(dayKey(new Date(last)), today()) >= 14;
+  if (!data.entries.size) return false;
+  const { lastBackup, backupAsked, firstUse } = data.settings;
+  const asked = [lastBackup, backupAsked].filter(Boolean).map(x => dayKey(new Date(x))).sort().at(-1);
+  return daysBetween(asked || firstUse || today(), today()) >= 7;
 };
+async function remindBackup() {
+  const free = () => !top() && S.tab === 'heute' && !$('#cam').innerHTML && !$('#ask').open;
+  if (!backupDue() || !free()) return;
+  const last = data.settings.lastBackup;
+  await set({ backupAsked: new Date().toISOString() });
+  if (!free()) return;
+  ask({
+    title: 'Backup speichern?',
+    text: `${last ? `Dein letztes Backup ist ${daysBetween(dayKey(new Date(last)), today())} Tage alt.` : 'Du hast noch kein Backup.'} Deine Daten liegen nur auf diesem Gerät.`,
+    ok: 'Jetzt sichern', cancel: 'Später', onOk: backup,
+  });
+}
 
 // ---------- Nährwertlisten ----------
 const amountOf = (v, unit) => (unit === 'g' ? gf(v) : nf(v, v < 1 ? 2 : v < 10 ? 1 : 0)) + ' ' + unit;
@@ -588,11 +604,11 @@ function learned() {
   const r = expenditure(days, weights, p ? baseRate({ ...p, weight: weights.at(-1)?.kg || p.weight }) * p.activity : null);
   if (r.need) return r;
   const { goals, learned: old } = data.settings, extra = days.reduce((a, d) => a + d.goal - goals.rest.kcal, 0) / days.length;
-  const next = adjustGoals(goals, r.kcal, p?.aim || 'keep', extra, p ? baseRate(p) : 1500);
+  const next = adjustGoals(goals, r.kcal, aimNow(), extra, p ? baseRate(p) : 1500);
   return { ...r, next, wait: old ? Math.max(0, 7 - daysBetween(old, today())) : 0, differs: Math.abs(next.rest.kcal - goals.rest.kcal) >= 100 };
 }
 function learnedCard() {
-  const r = learned(), p = data.settings.profile;
+  const r = learned();
   if (r.need) {
     const { days, weights, span } = r.need, list = [days > 0 && `${days} vollständige ${days === 1 ? 'Tag' : 'Tage'} mit Einträgen`, weights > 0 && `${weights} ${weights === 1 ? 'Gewichtswert' : 'Gewichtswerte'}`, !weights && span > 0 && `noch ${span} ${span === 1 ? 'Tag' : 'Tage'} Abstand zwischen erstem und letztem Gewicht`].filter(Boolean);
     return h`<section class="card stack"><h2>Dein echter Verbrauch</h2><p class="s15 muted">Aus Essen und Gewicht rechne ich aus, wie viel du wirklich verbrauchst. Es fehlen: ${list.join(' und ')}.</p></section>`;
@@ -602,7 +618,7 @@ function learnedCard() {
   <p class="s15 muted">Gelernt aus ${r.days} Tagen mit Einträgen und ${r.weights} Gewichtswerten der letzten 4 Wochen. Dein Gewicht ${Math.abs(r.perWeek) < .05 ? 'bleibt gleich' : `${r.perWeek > 0 ? 'steigt' : 'sinkt'} um etwa ${nf(Math.abs(r.perWeek), 1)} kg pro Woche`}.</p>
   ${r.wait ? h`<p class="s15">Ziel vor ${7 - r.wait} ${7 - r.wait === 1 ? 'Tag' : 'Tagen'} angepasst. Den nächsten Vorschlag gibt es in ${r.wait} ${r.wait === 1 ? 'Tag' : 'Tagen'}.</p>`
     : !r.differs ? h`<p class="s15">Dein Ziel von ${nf(g)} kcal passt dazu.</p>`
-    : h`<p class="s15">Vorschlag für „${AIMS[p?.aim || 'keep'][0]}“: Ruhetag <b>${nf(r.next.rest.kcal)}</b> statt ${nf(g)} kcal, Trainingstag <b>${nf(r.next.train.kcal)}</b> kcal. Protein und Fett bleiben gleich.</p><button class="btn soft" data-do="use-learned">Ziele anpassen</button>`}</section>`;
+    : h`<p class="s15">Vorschlag für „${AIMS[aimNow()][0]}“: Ruhetag <b>${nf(r.next.rest.kcal)}</b> statt ${nf(g)} kcal, Trainingstag <b>${nf(r.next.train.kcal)}</b> kcal. Protein und Fett bleiben gleich.</p><button class="btn soft" data-do="use-learned">Ziele anpassen</button>`}</section>`;
 }
 
 // ---------- Budgets je Mahlzeit ----------
@@ -680,7 +696,7 @@ function settings() {
   <section class="card stack"><div class="styles">${STYLES.map(([k, n]) => h`<button class="${s.style === k && 'on'}" data-do="style" data-k="${k}" aria-pressed="${String(s.style === k)}"><i class="s${k}"></i>${n}</button>`)}</div>
   <div class="colors">${COLORS.map((n, i) => h`<button class="${s.color === i + 1 && 'on'}" data-do="color" data-k="${i + 1}" aria-label="${n}" aria-pressed="${String(s.color === i + 1)}"><i style="background:${['#ff8a3d', '#4aa3ff', '#3fdc7f', '#b18cff', '#ff6470'][i]}"></i></button>`)}</div></section>
   <p class="lab">Backup</p>
-  <section class="card stack"><p class="s15 muted">Deine Daten liegen nur auf diesem Gerät. Wenn du die App löschst, sind sie weg. Speichere deshalb ab und zu eine Datei, zum Beispiel in iCloud Drive.</p><p class="s15">${s.lastBackup ? `Letztes Backup: ${new Date(s.lastBackup).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Noch kein Backup'}</p>
+  <section class="card stack"><p class="s15 muted">Deine Daten liegen nur auf diesem Gerät. Wenn du die App löschst, sind sie weg. Speichere deshalb ab und zu eine Datei, zum Beispiel in iCloud Drive. Die App erinnert dich alle 7 Tage daran.</p><p class="s15">${s.lastBackup ? `Letztes Backup: ${new Date(s.lastBackup).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Noch kein Backup'}</p>
   <div class="grid2"><button class="btn soft" data-do="backup">Sichern</button><label class="btn soft" style="position:relative">Einspielen<input type="file" accept="application/json,.json" data-in="restore" style="position:absolute;inset:0;opacity:0;width:100%;height:100%" aria-label="Backup-Datei wählen"></label></div></section>
   <p class="lab">Kamera zum Scannen</p>
   <section class="card stack s14 muted"><p>Das iPhone fragt bei einer App vom Home-Bildschirm nach jedem neuen Öffnen wieder nach der Kamera. Die App selbst kann das nicht abstellen.</p><p>Du kannst es in den iPhone-Einstellungen versuchen: „Apps“, „Safari“, „Kamera“, „Erlauben“. Dann dürfen aber alle Websites in Safari die Kamera ohne Rückfrage nutzen.</p></section>
@@ -689,15 +705,33 @@ function settings() {
   <p class="lab">Quellen und Lizenzen</p>
   <section class="card stack s14 muted"><p>Grundlebensmittel: Max Rubner-Institut (2025), ${out('https://blsdb.de', 'Bundeslebensmittelschlüssel 4.0')}, Lizenz ${out('https://creativecommons.org/licenses/by/4.0/deed.de', 'CC BY 4.0')}. Auswahl gerundet, Alltagsnamen und Portionen ergänzt.</p><p>Markenprodukte: ${out('https://de.openfoodfacts.org', 'Open Food Facts')}, Lizenz ${out('https://opendatacommons.org/licenses/odbl/1-0/', 'ODbL')}. Ohne Gewähr.</p><p>Verbrauch beim Sport: ${out('https://pacompendium.com', 'Compendium of Physical Activities')} 2024.</p><p>Strichcode-Leser: ${out('https://github.com/Sec-ant/zxing-wasm', 'zxing-wasm')}, Lizenz MIT.</p></section></div>`;
 }
+const aimNow = () => data.settings.aim || data.settings.profile?.aim || 'keep';
+const trainGap = () => Math.max(0, data.settings.goals.train.kcal - data.settings.goals.rest.kcal);
 function goals(v) {
-  const g = data.settings.goals[v.k], f = (k, n) => h`<label class="field">${n}<input name="${k}" inputmode="numeric" value="${g[k]}" data-in="goal-sum" maxlength="5" autocomplete="off"></label>`;
-  return h`${backBar()}<div class="title"><h1>${v.k === 'rest' ? 'Ruhetag' : 'Trainingstag'}</h1></div><form class="form" data-form="goals" novalidate><section class="card form">${f('kcal', 'Kalorien (kcal)')}<div class="grid2">${f('p', 'Protein (g)')}${f('f', 'Fett (g)')}${f('c', 'Kohlenhydrate (g)')}${f('fib', 'Ballaststoffe (g)')}</div><p class="s14 muted" id="goal-sum"></p><button class="btn soft" type="button" data-do="fill-carbs">Rest mit Kohlenhydraten füllen</button></section>
-  <section class="card form"><label class="field">Wasser pro Tag (ml)<input name="water" inputmode="numeric" value="${data.settings.water}" maxlength="5" autocomplete="off"></label></section><p class="note" id="form-error" role="alert"></p><div class="cta"><button class="btn" type="submit">Speichern</button></div></form>`;
+  v.vals ||= { ...data.settings.goals[v.k], water: data.settings.water };
+  v.aim ||= aimNow();
+  const f = (k, n) => h`<label class="field">${n}<input name="${k}" inputmode="numeric" value="${v.vals[k]}" data-in="goal-sum" maxlength="5" autocomplete="off"></label>`;
+  return h`${backBar()}<div class="title"><h1>${v.k === 'rest' ? 'Ruhetag' : 'Trainingstag'}</h1></div><form class="form" data-form="goals" novalidate><section class="card form"><div class="grid2">${f('kcal', 'Kalorien (kcal)')}${f('p', 'Protein (g)')}</div>
+  ${v.manual
+    ? h`<div class="grid2">${f('f', 'Fett (g)')}${f('c', 'Kohlenhydrate (g)')}${f('fib', 'Ballaststoffe (g)')}</div><p class="s14 muted" id="goal-sum"></p><button class="btn soft" type="button" data-do="fill-carbs">Rest mit Kohlenhydraten füllen</button>`
+    : h`<p class="lab">Dein Ziel</p><div class="seg" role="group" aria-label="Dein Ziel">${Object.entries(AIMS).map(([k, x]) => h`<button type="button" class="${v.aim === k && 'on'}" data-do="goal-aim" data-k="${k}" aria-pressed="${String(v.aim === k)}">${x[0]}</button>`)}</div><div id="goal-rest" aria-live="polite"></div>`}
+  <button class="btn soft" type="button" data-do="goal-mode">${v.manual ? 'Den Rest berechnen lassen' : 'Alle Werte selbst festlegen'}</button></section>
+  <section class="card form"><label class="field">Wasser pro Tag (ml)<input name="water" inputmode="numeric" value="${v.vals.water}" data-in="goal-sum" maxlength="5" autocomplete="off"></label></section><p class="note" id="form-error" role="alert"></p><div class="cta"><button class="btn" type="submit">Speichern</button></div></form>`;
 }
+// Liest die Felder mit, damit beim Umschalten nichts Getipptes verloren geht
 function goalSum() {
-  const d = Object.fromEntries([...document.querySelectorAll('[data-form=goals] input')].map(i => [i.name, parse(i.value) || 0]));
-  const sum = 4 * d.p + 4 * d.c + 9 * d.f;
-  $('#goal-sum').textContent = `Die Makros ergeben ${nf(sum)} kcal${Math.abs(sum - d.kcal) > 60 ? `, das sind ${nf(Math.abs(sum - d.kcal))} ${sum > d.kcal ? 'mehr' : 'weniger'} als dein Ziel.` : ' und passen zum Ziel.'}`;
+  const v = top();
+  for (const i of document.querySelectorAll('[data-form=goals] input')) v.vals[i.name] = i.value;
+  const d = Object.fromEntries(Object.entries(v.vals).map(([k, x]) => [k, parse(x) || 0]));
+  if (v.manual) {
+    const sum = 4 * d.p + 4 * d.c + 9 * d.f;
+    $('#goal-sum').textContent = `Die Makros ergeben ${nf(sum)} kcal${Math.abs(sum - d.kcal) > 60 ? `, das sind ${nf(Math.abs(sum - d.kcal))} ${sum > d.kcal ? 'mehr' : 'weniger'} als dein Ziel.` : ' und passen zum Ziel.'}`;
+    return;
+  }
+  const g = fromProtein(d.kcal, d.p, v.aim), line = (cls, n, x) => h`<div class="nut">${cls !== null && h`<i class="${cls}"></i>`}<dt>${n}</dt><dd>${nf(x)} g</dd></div>`;
+  $('#goal-rest').innerHTML = !(d.kcal && d.p) ? h`<p class="s14 muted">Trag Kalorien und Protein ein.</p>`
+    : 4 * g.p + 9 * g.f > g.kcal ? h`<p class="s14 muted">So viel Protein passt nicht in diese Kalorien.</p>`
+    : h`<dl>${line('c', 'Kohlenhydrate', g.c)}${line('f', 'Fett', g.f)}${line(null, 'Ballaststoffe', g.fib)}</dl>${v.k === 'rest' && h`<p class="s14 muted">Am Trainingstag sind es ${nf(g.kcal + trainGap())} kcal, das Plus kommt als Kohlenhydrate dazu.</p>`}`;
 }
 function profile(v) {
   const p = v.p;
@@ -986,13 +1020,22 @@ const DO = {
   range: d => { S.range = Number(d.n); render(); },
   bar: d => { const t = total(entriesOf(d.day)).sum; $('#bar-info').textContent = `${xLabel(d.day)}: ${nf(t.kcal)} kcal, ${nf(t.p)} g Protein`; },
   'goal-tab': d => { S.goalTab = d.k; render(); },
-  goals: () => push({ type: 'goals', back: 'Ziele', k: S.goalTab }),
+  goals: () => push({ type: 'goals', back: 'Ziele', k: S.goalTab, manual: data.settings.manualGoals }),
+  'goal-aim': d => { const y = scrollY; top().aim = d.k; render(); scrollTo(0, y); },
+  'goal-mode': () => {
+    const v = top(), y = scrollY;
+    // Beim Wechsel zu "selbst festlegen" mit den berechneten Werten weitermachen
+    if (!v.manual && parse(v.vals.kcal) && parse(v.vals.p)) { const { f, c, fib } = fromProtein(parse(v.vals.kcal), parse(v.vals.p), v.aim); Object.assign(v.vals, { f, c, fib }); }
+    v.manual = !v.manual;
+    render();
+    scrollTo(0, y);
+  },
   'fill-carbs': () => { const f = $('[data-form=goals]'); f.c.value = carbsFor(parse(f.kcal.value) || 0, parse(f.p.value) || 0, parse(f.f.value) || 0); goalSum(); },
-  profile: () => push({ type: 'profile', back: 'Körperdaten', p: { sex: 'x', aim: 'keep', activity: 1.6, ...data.settings.profile } }),
+  profile: () => push({ type: 'profile', back: 'Körperdaten', p: { sex: 'x', activity: 1.6, ...data.settings.profile, aim: aimNow() } }),
   pick: d => { const v = top(), y = scrollY; v.p[d.name] = d.name === 'activity' ? Number(d.k) : d.k; render(); scrollTo(0, y); },
   'apply-profile': async () => {
     const p = top().p;
-    await set({ profile: p, goals: suggest(p), goalsSet: true });
+    await set({ profile: p, aim: p.aim, goals: suggest(p), goalsSet: true, manualGoals: false });
     if (!dayInfo(today()).weight) await setDay(today(), { weight: p.weight });
     S.stack.pop();
     render();
@@ -1147,10 +1190,15 @@ const FORM = {
     toast('Gespeichert');
   },
   goals: async f => {
-    const g = Object.fromEntries(['kcal', 'p', 'c', 'f', 'fib'].map(k => [k, parse(f[k].value)])), water = parse(f.water.value);
-    if (!(g.kcal >= 800 && g.kcal <= 8000)) { $('#form-error').textContent = 'Die Kalorien sollten zwischen 800 und 8.000 liegen.'; return; }
-    if (![g.p, g.c, g.f, g.fib, water].every(x => x > 0)) { $('#form-error').textContent = 'Bitte fülle alle Felder mit Werten über 0 aus.'; return; }
-    await set({ goals: { ...data.settings.goals, [top().k]: g }, water, goalsSet: true });
+    const v = top(), old = data.settings.goals, water = parse(f.water.value), kcal = parse(f.kcal.value), p = parse(f.p.value);
+    const fail = text => { $('#form-error').textContent = text; };
+    if (!(kcal >= 800 && kcal <= 8000)) return fail('Die Kalorien sollten zwischen 800 und 8.000 liegen.');
+    const g = v.manual ? { kcal, p, c: parse(f.c.value), f: parse(f.f.value), fib: parse(f.fib.value) } : fromProtein(kcal, p || 0, v.aim);
+    if (![g.p, g.c, g.f, g.fib, water].every(x => x > 0) || (!v.manual && 4 * g.p + 9 * g.f > kcal)) return fail(v.manual || !(p > 0) ? 'Bitte fülle alle Felder mit Werten über 0 aus.' : 'So viel Protein passt nicht in diese Kalorien.');
+    const next = { ...old, [v.k]: g };
+    // Berechnet gilt ein Ruhetag auch für den Trainingstag: gleiches Protein und Fett, das Plus als Kohlenhydrate
+    if (!v.manual && v.k === 'rest') next.train = { ...g, kcal: kcal + trainGap(), c: carbsFor(kcal + trainGap(), g.p, g.f) };
+    await set({ goals: next, water, goalsSet: true, manualGoals: v.manual, ...(v.manual ? {} : { aim: v.aim }) });
     pop();
     toast('Ziele gespeichert');
   },
@@ -1238,6 +1286,7 @@ document.addEventListener('touchcancel', swipeEnd);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return closeCam();
   if (S.lastToday !== today()) { if (S.day === S.lastToday && !S.stack.length) S.day = today(); S.lastToday = today(); if (!S.stack.length) render(); }
+  remindBackup();
 });
 
 try {
@@ -1245,6 +1294,7 @@ try {
   if (!data.settings.firstUse) await set({ firstUse: today() });
   applyDesign();
   render();
+  remindBackup();
   F.loadBls().then(() => { if (top()?.type === 'add') redraw(top()); }).catch(() => toast('Die Lebensmittelliste konnte nicht geladen werden.'));
   R.loadLibrary().then(() => { if (!top() && S.tab === 'rezepte' && S.recTab === 'list') $('#recipes').innerHTML = recipeRows(S); }).catch(() => toast('Die Rezepte konnten nicht geladen werden.'));
   navigator.storage?.persist?.().catch(() => {});

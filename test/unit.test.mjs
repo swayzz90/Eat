@@ -36,6 +36,11 @@ test('Ziele: Formel und passende Makros', () => {
   assert.equal(train.kcal, 3150);
   assert.ok(Math.abs(4 * r.p + 4 * r.c + 9 * r.f - r.kcal) <= 4);
 });
+test('Aus Kalorien und Protein folgt der Rest', () => {
+  assert.deepEqual(N.fromProtein(2600, 170, 'build'), { kcal: 2600, p: 170, f: 70, c: 323, fib: 36 });
+  assert.equal(N.fromProtein(2600, 170, 'keep').f, 85);
+  assert.equal(N.fromProtein(1600, 120, 'lose').fib, 30);
+});
 test('Mahlzeit nach Uhrzeit', () => {
   const at = (h, m) => N.mealFor(new Date(2026, 0, 1, h, m));
   assert.deepEqual([at(0, 0), at(11, 59), at(12, 0), at(17, 59), at(18, 0), at(23, 59)], [0, 0, 1, 1, 2, 2]);

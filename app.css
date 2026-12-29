@@ -104,7 +104,7 @@ select.chip{font-size:16px;border:0}
 .macro b{font-size:23px;font-weight:700;color:var(--ink);letter-spacing:-.03em}
 .meter{height:7px;border-radius:4px;background:var(--track);overflow:hidden}
 .meter i{display:block;height:100%;border-radius:4px;background:var(--ac);transition:width .4s}
-.meter.c i{background:var(--carb)}.meter.f i{background:var(--fat)}
+.meter.c i{background:var(--carb)}.meter.f i{background:var(--fat)}.meter.x i{background:var(--ash)}
 
 /* Listen */
 .row{display:flex;align-items:center;gap:13px;min-height:64px;padding:9px 0;border-bottom:1px solid var(--line)}
