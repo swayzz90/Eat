@@ -10,7 +10,7 @@ import { KINDS, kindOf, burn, parseSteps, parsePlan, guessMinutes } from './move
 import { startCamera, readPhoto, validEan } from './scan.js';
 import { h, icon, nf, gf, kg, parse, ring, meter, toast, ask } from './ui.js';
 
-export const VERSION = '1.7.0';
+export const VERSION = '1.8.0';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const MEAL_ICONS = ['cup', 'fork', 'bowl', 'apple'];
@@ -167,7 +167,10 @@ function meal(v) {
 
 // ---------- Eintragen ----------
 const LISTS = [['recent', 'Zuletzt'], ['fav', 'Favoriten'], ['back', 'Backwaren'], ['templates', 'Vorlagen'], ['own', 'Eigene'], ['nutrients', 'Nährstoffe']];
+// Die Produktliste wird erst geholt, wenn man sucht. Danach zeigt sich das Ergebnis von selbst.
+const withProducts = () => { if (!F.productsReady()) F.loadProducts().then(() => { if (top()?.type === 'add') redraw(top()); }).catch(() => toast('Die Produktliste konnte nicht geladen werden.')); };
 function add(v) {
+  withProducts();
   return h`${backBar()}<div class="title"><h1>${v.pick ? (v.pick.template ? 'Lebensmittel wählen' : 'Zutat wählen') : MEALS[v.meal]}</h1></div>
   <form class="search" data-form="online"><label>${icon('search')}<input type="search" value="${v.q}" data-in="q" placeholder="Lebensmittel suchen" aria-label="Lebensmittel suchen" autocomplete="off" autocorrect="off" enterkeyhint="search"></label><button class="add" type="button" data-do="scan" aria-label="Strichcode scannen">${icon('scan')}</button></form>
   <div id="results">${results(v)}</div>`;
@@ -183,11 +186,15 @@ const findFood = id => data.foods.get(id) || shown.get(id);
 
 function results(v) {
   if (v.q.trim()) {
-    const local = F.searchLocal(v.q, 12), rec = v.pick ? [] : R.all().filter(r => F.matches(v.q, r.name)).slice(0, 4).map(R.asFood);
-    return h`<div class="stack">${local.length > 0 ? rows(local) : !rec.length && h`<p class="empty">Nichts in der App gefunden.</p>`}
+    // Gibt es Markenprodukte, stehen nur die besten Grundlebensmittel darüber
+    const found = F.searchProducts(v.q), local = F.searchLocal(v.q, found.length ? 6 : 12), rec = v.pick ? [] : R.all().filter(r => F.matches(v.q, r.name)).slice(0, 4).map(R.asFood);
+    const brands = found.filter(f => !local.some(l => l.id === f.id)), shownFirst = [...local, ...brands];
+    const online = v.online?.filter(f => !shownFirst.some(l => l.id === f.id));
+    return h`<div class="stack">${local.length > 0 ? rows(local) : !rec.length && !brands.length && F.productsReady() && h`<p class="empty">Nichts in der App gefunden.</p>`}
     ${rec.length > 0 && h`<p class="lab">Rezepte</p>${rows(rec)}`}
-    ${v.online ? h`<p class="lab">Produkte aus Open Food Facts</p>${v.online.length ? rows(v.online.filter(f => !local.some(l => l.id === f.id))) : h`<p class="empty">Auch dort nichts gefunden.</p>`}`
-      : h`<button class="btn soft" data-do="online" ${v.busy && 'disabled'}>${v.busy ? 'Suche läuft …' : 'Markenprodukte online suchen'}</button>`}
+    ${brands.length > 0 ? h`<p class="lab">Markenprodukte</p>${rows(brands)}` : !F.productsReady() && h`<p class="note">Die Produktliste lädt noch …</p>`}
+    ${online ? h`<p class="lab">Online bei Open Food Facts</p>${online.length ? rows(online) : h`<p class="empty">Dort auch nichts Neues gefunden.</p>`}`
+      : h`<button class="btn soft" data-do="online" ${v.busy && 'disabled'}>${v.busy ? 'Suche läuft …' : 'Nicht dabei? Online suchen'}</button>`}
     ${v.error && h`<p class="note" role="alert">${v.error}</p>`}
     <button class="btn soft" data-do="own">„${v.q.trim()}“ selbst anlegen</button></div>`;
   }
@@ -722,9 +729,9 @@ function settings() {
   <p class="lab">Kamera zum Scannen</p>
   <section class="card stack s14 muted"><p>Das iPhone fragt bei einer App vom Home-Bildschirm nach jedem neuen Öffnen wieder nach der Kamera. Die App selbst kann das nicht abstellen.</p><p>Du kannst es in den iPhone-Einstellungen versuchen: „Apps“, „Safari“, „Kamera“, „Erlauben“. Dann dürfen aber alle Websites in Safari die Kamera ohne Rückfrage nutzen.</p></section>
   <p class="lab">Über die App</p>
-  <section class="card stack s14 muted"><p>Eat zählt Kalorien und Nährwerte, kostenlos und ohne Konto. Alles, was du einträgst, bleibt auf diesem Gerät. Nur wenn du Markenprodukte suchst oder scannst, fragt die App bei Open Food Facts nach.</p><p>Die Punkte von 1 bis 15 und der Verbrauch beim Sport sind Schätzungen, keine medizinische Bewertung.</p><p>Version ${VERSION} · ${out('https://github.com/swayzz90/Eat', 'Quelltext')}</p></section>
+  <section class="card stack s14 muted"><p>Eat zählt Kalorien und Nährwerte, kostenlos und ohne Konto. Alles, was du einträgst, bleibt auf diesem Gerät. Die Suche läuft auf dem Gerät. Nur beim Scannen und bei „Online suchen“ fragt die App bei Open Food Facts nach.</p><p>Die Punkte von 1 bis 15 und der Verbrauch beim Sport sind Schätzungen, keine medizinische Bewertung.</p><p>Version ${VERSION} · ${out('https://github.com/swayzz90/Eat', 'Quelltext')}</p></section>
   <p class="lab">Quellen und Lizenzen</p>
-  <section class="card stack s14 muted"><p>Grundlebensmittel: Max Rubner-Institut (2025), ${out('https://blsdb.de', 'Bundeslebensmittelschlüssel 4.0')}, Lizenz ${out('https://creativecommons.org/licenses/by/4.0/deed.de', 'CC BY 4.0')}. Auswahl gerundet, Alltagsnamen und Portionen ergänzt.</p><p>Markenprodukte: ${out('https://de.openfoodfacts.org', 'Open Food Facts')}, Lizenz ${out('https://opendatacommons.org/licenses/odbl/1-0/', 'ODbL')}. Ohne Gewähr.</p><p>Verbrauch beim Sport: ${out('https://pacompendium.com', 'Compendium of Physical Activities')} 2024.</p><p>Strichcode-Leser: ${out('https://github.com/Sec-ant/zxing-wasm', 'zxing-wasm')}, Lizenz MIT.</p></section></div>`;
+  <section class="card stack s14 muted"><p>Grundlebensmittel: Max Rubner-Institut (2025), ${out('https://blsdb.de', 'Bundeslebensmittelschlüssel 4.0')}, Lizenz ${out('https://creativecommons.org/licenses/by/4.0/deed.de', 'CC BY 4.0')}. Auswahl gerundet, Alltagsnamen und Portionen ergänzt.</p><p>Markenprodukte: ${out('https://de.openfoodfacts.org', 'Open Food Facts')}, Lizenz ${out('https://opendatacommons.org/licenses/odbl/1-0/', 'ODbL')}. Die Suche enthält einen Auszug mit 80.000 Produkten aus Deutschland. Ohne Gewähr.</p><p>Verbrauch beim Sport: ${out('https://pacompendium.com', 'Compendium of Physical Activities')} 2024.</p><p>Strichcode-Leser: ${out('https://github.com/Sec-ant/zxing-wasm', 'zxing-wasm')}, Lizenz MIT.</p></section></div>`;
 }
 const aimNow = () => data.settings.aim || data.settings.profile?.aim || 'keep';
 const trainGap = () => Math.max(0, data.settings.goals.train.kcal - data.settings.goals.rest.kcal);

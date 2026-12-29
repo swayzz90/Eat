@@ -1,4 +1,5 @@
-// Lebensmittel finden: Bundeslebensmittelschlüssel (liegt in der App), Open Food Facts (online) und eigene Einträge.
+// Lebensmittel finden: Bundeslebensmittelschlüssel und Markenprodukte (beides liegt in der App),
+// Open Food Facts online und eigene Einträge.
 import { data, put, newId } from './store.js';
 import { KEYS, known } from './nutri.js';
 
@@ -62,7 +63,61 @@ export function searchLocal(q, limit = 40) {
   return hits.sort((a, b) => b[0] - a[0]).slice(0, limit).map(([, x]) => (x.code ? fromBls(x) : x));
 }
 
-// ---------- Open Food Facts ----------
+// ---------- Markenprodukte, die in der App liegen ----------
+// Auszug aus Open Food Facts, gebaut mit tools/produkte.py. Die Zeilen stehen nach Beliebtheit.
+let lines = [], keys = [], listing;
+export function loadProducts() {
+  listing ??= fetch('data/produkte.txt').then(r => { if (!r.ok) throw new Error('Produktliste fehlt'); return r.text(); }).then(text => {
+    lines = text.split('\n').filter(l => l && l[0] !== '#');
+    keys = lines.map(l => { const x = l.split('\t'); return ` ${words(`${x[1]} ${x[2]} ${x[14]}`).join(' ')} `; });
+  }).catch(e => { listing = null; throw e; });
+  return listing;
+}
+export const productsReady = () => lines.length > 0;
+function fromLine(line) {
+  const [code, name, brand, unit, kcal, p, c, f, fib, sug, sat, salt, serving, whole] = line.split('\t');
+  const value = v => (v === '' ? null : Number(v));
+  const n = { ...Object.fromEntries(KEYS.map(k => [k, null])), kcal: value(kcal), p: value(p), c: value(c), f: value(f), fib: value(fib), sug: value(sug), sat: value(sat), salt: value(salt) };
+  return { id: 'off:' + code, src: 'off', ean: code, name, brand, unit: unit || 'g', n, portions: offPortions(Number(serving), Number(whole)) };
+}
+const offPortions = (serving, whole) => [
+  ...(serving > 0 && serving <= 1000 ? [{ n: '1 Portion', g: tidy(serving) }] : []),
+  ...(whole > 0 && whole !== serving && whole <= 2000 ? [{ n: 'Ganze Packung', g: tidy(whole) }] : []),
+];
+// Ganzes Wort vor Wortanfang vor Wortteil. Kurze Wörter wie „ja“ oder „ei“ zählen nur ganz.
+function hit(key, query) {
+  let points = 0;
+  for (const w of query) {
+    if (key.includes(` ${w} `)) points += 3;
+    else if (w.length < 3 || !key.includes(w)) return -1;
+    else points += key.includes(` ${w}`) ? 2 : 1;
+  }
+  return points;
+}
+export function searchProducts(q, limit = 25) {
+  const query = words(q);
+  if (!query.length) return [];
+  const hits = [];
+  for (let i = 0; i < keys.length; i++) { const r = hit(keys[i], query); if (r >= 0) hits.push([r, i]); }
+  hits.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  // Dasselbe Produkt in mehreren Packungsgrößen nur einmal zeigen
+  const seen = new Set(), out = [];
+  for (const [, i] of hits) {
+    const x = lines[i].split('\t'), same = fold(`${x[1]}|${x[2]}|${x[4]}|${x[5]}`);
+    if (seen.has(same)) continue;
+    seen.add(same);
+    out.push(data.foods.get('off:' + x[0]) || fromLine(lines[i]));
+    if (out.length === limit) break;
+  }
+  return out;
+}
+async function listed(ean) {
+  try { await loadProducts(); } catch { return null; }
+  const line = lines.find(l => sameEan(l.slice(0, l.indexOf('\t')), ean));
+  return line ? fromLine(line) : null;
+}
+
+// ---------- Open Food Facts online ----------
 const FIELDS = 'code,product_name,product_name_de,brands,quantity,product_quantity,product_quantity_unit,serving_quantity,serving_quantity_unit,nutriments';
 const OFF = {
   p: ['proteins', 1], c: ['carbohydrates', 1], f: ['fat', 1], fib: ['fiber', 1], sug: ['sugars', 1], sat: ['saturated-fat', 1], salt: ['salt', 1],
@@ -84,9 +139,7 @@ export function fromOff(p) {
   const brand = (Array.isArray(p.brands) ? p.brands : String(p.brands || '').split(','))
     .map(b => String(b).replace(/^xx:/, '').trim()).filter(Boolean)[0] || '';
   const unit = /\d\s*(ml|cl|l)\b/i.test(p.quantity || '') || /^(ml|cl|l)$/i.test(p.product_quantity_unit || '') ? 'ml' : 'g';
-  const portions = [], serving = number(p.serving_quantity), whole = number(p.product_quantity);
-  if (serving && serving <= 1000) portions.push({ n: '1 Portion', g: tidy(serving) });
-  if (whole && whole !== serving && whole <= 2000) portions.push({ n: 'Ganze Packung', g: tidy(whole) });
+  const portions = offPortions(number(p.serving_quantity), number(p.product_quantity));
   return { id: 'off:' + p.code, src: 'off', ean: String(p.code), name: (p.product_name_de || p.product_name || '').trim(), brand, unit, n, portions };
 }
 
@@ -114,8 +167,11 @@ export const byEan = ean => {
 export async function lookup(ean) {
   const saved = byEan(ean);
   if (saved) return saved;
-  const d = await getJson(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(ean)}?fields=${FIELDS}`);
-  if (!d?.product) return null;
+  // Online gibt es mehr Werte (Vitamine). Ohne Netz oder ohne Treffer hilft die Liste in der App.
+  let d;
+  try { d = await getJson(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(ean)}?fields=${FIELDS}`); }
+  catch (e) { const f = await listed(ean); if (f) return f; throw e; }
+  if (!d?.product) return listed(ean);
   return fromOff({ ...d.product, code: d.product.code || ean });
 }
 

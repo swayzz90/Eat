@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as N from '../js/nutri.js';
 import { readBackup, data, goalOf, moveOf } from '../js/store.js';
 import * as M from '../js/move.js';
-import { fromOff, loadBls, searchLocal, bakery, everydayFoods, sameEan } from '../js/foods.js';
+import { fromOff, loadBls, searchLocal, bakery, everydayFoods, sameEan, loadProducts, searchProducts, lookup } from '../js/foods.js';
 import * as R from '../js/recipes.js';
 import { validEan } from '../js/scan.js';
 
@@ -241,4 +241,26 @@ test('Tagesziel wächst mit Training, sonst gilt der pauschale Trainingstag', ()
   assert.equal(moveOf(day).steps.extra, 4500);
   assert.ok(goalOf(day).kcal > 2700 && goalOf(day).kcal < 2760);
   s.moveShare = 75; s.profile = null; data.moves.clear(); data.days.clear();
+});
+
+test('Markenprodukte liegen in der App: Suche mit Marke, Strichcode ohne Netz', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async url => {
+    if (String(url) === 'data/produkte.txt') return new Response(readFileSync(new URL('../data/produkte.txt', import.meta.url)));
+    throw new TypeError('kein Netz');
+  };
+  try {
+    await loadProducts();
+    for (const [q, brand] of [['ehrmann high protein pudding', /ehrmann/i], ['milbona skyr', /milbona/i], ['rewe gouda', /rewe|ja/i], ['ja magerquark', /ja/i]]) {
+      const hits = searchProducts(q);
+      assert.ok(hits.length, q);
+      assert.match(hits[0].brand + ' ' + hits[0].name, brand, q);
+      assert.ok(hits.every(f => f.src === 'off' && f.id === 'off:' + f.ean && Number.isFinite(f.n.kcal) && Number.isFinite(f.n.p)), q);
+    }
+    assert.deepEqual(searchProducts(''), []);
+    assert.deepEqual(searchProducts('xqzzyv'), []);
+    const first = searchProducts('milbona skyr')[0];
+    assert.equal((await lookup(first.ean)).name, first.name);
+    await assert.rejects(lookup('0000000000017'), /erreichbar|Internet/);
+  } finally { globalThis.fetch = real; }
 });

@@ -2,7 +2,7 @@
 
 Kalorien und Nährwerte zählen, kostenlos und ohne Konto. Alle Daten bleiben auf dem Gerät.
 
-- Strichcodes scannen, Grundlebensmittel und Backwaren suchen, Markenprodukte online nachschlagen
+- Strichcodes scannen, Grundlebensmittel, Backwaren und 80.000 Markenprodukte schon beim Tippen suchen, auch ohne Internet; Seltenes online nachschlagen
 - Eigene Produkte, Schnelleintrag, eigene Vorlagen, Mahlzeiten vom Vortag übernehmen
 - Protein, Kohlenhydrate, Fett, dazu Ballaststoffe, Zucker, Salz, Vitamine und Mineralstoffe
 - Punkte von 1 bis 15 für Lebensmittel, Mahlzeiten und Tage
@@ -30,6 +30,7 @@ Kein Build-Schritt, keine Abhängigkeiten.
 | Rechen- und Datentests | `npm test` |
 | Bedienung im Browser testen (braucht Playwright) | `node test/e2e.mjs` |
 | Lebensmittelliste neu erzeugen | `python3 tools/bls.py BLS_4_0_Daten_2025_DE.xlsx` |
+| Markenprodukte neu erzeugen | siehe `tools/produkte.py` |
 
 `js/nutri.js` rechnet (Summen, Punkte, Ziele, Trend), `js/store.js` speichert in IndexedDB, `js/foods.js` sucht Lebensmittel, `js/scan.js` liest Strichcodes, `js/recipes.js` kümmert sich um Rezepte, `js/move.js` um Training und Schritte, `js/app.js` zeigt die Ansichten. Alltagsnamen und Portionen stehen in `tools/alltag.txt`, die mitgelieferten Rezepte in `data/rezepte.json`. Sie sind für die App geschrieben. Rezepte aus Büchern gehören nicht ins Repo, die App liest sie als Datei ein und speichert sie nur auf dem Gerät.
 
@@ -37,6 +38,7 @@ Bei jeder Änderung `VERSION` in `sw.js` und `js/app.js` erhöhen, sonst zeigt d
 
 ## Quellen und Lizenzen
 
+- Markenprodukte: [Open Food Facts](https://de.openfoodfacts.org), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). `data/produkte.txt` ist ein Auszug daraus (80.000 Produkte aus Deutschland, gekürzt auf Name, Marke, Nährwerte und Portion) und steht selbst unter der ODbL.
 - Energieverbrauch: MET-Werte aus dem [Compendium of Physical Activities](https://pacompendium.com) (2024). Gerechnet wird (MET − 1) × kg × Stunden.
 - Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 — Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de). Für `data/bls.json` wurden Nährstoffe ausgewählt, Werte gerundet, Spuren als 0 gesetzt, ein offensichtlicher Ausreißer (Vitamin A bei Magermilch) entfernt sowie Alltagsnamen und Portionen ergänzt.
 - Markenprodukte: [Open Food Facts](https://world.openfoodfacts.org), [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Wird live abgefragt und liegt nicht im Repo.
