@@ -129,9 +129,9 @@ try {
     await has('Trainingstag'); await go('Gewicht eintragen'); await page.fill('dialog input', '82,1'); await page.locator('dialog button', { hasText: 'Speichern' }).click(); await has('82,1 kg'); await shot('14-heute');
   });
   await step('Nährwerte des Tages', async () => { await page.locator('.goal .open').click(); await has('Vitamine und Mineralstoffe'); await has('mind.'); await shot('15-naehrwerte'); await go('Heute'); });
-  await step('Vom Vortag übernehmen', async () => {
+  await step('Morgen: Zuletzt-Kasten statt Vortag', async () => {
     const day = await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, 0)}-${String(d.getDate()).padStart(2, 0)}`; });
-    await page.locator('.date input').fill(day); await has('Morgen'); await page.locator('.row .main', { hasText: 'Frühstück' }).click(); await go('Vom Vortag übernehmen'); await has('Haferflocken'); await go('Rückgängig'); await has('Noch nichts'); await go('Morgen');
+    await page.locator('.date input').fill(day); await has('Morgen'); await page.locator('.row .main', { hasText: 'Frühstück' }).click(); await has('Haferflocken'); assert.equal(await page.getByText('übernehmen').count(), 0); await page.locator('[data-do=again]').first().click(); await go('Rückgängig'); await has('Noch nichts'); await go('Morgen');
   });
   await step('Verlauf mit 60 Tagen', async () => {
     await page.evaluate(async () => {

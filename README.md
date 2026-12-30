@@ -3,7 +3,7 @@
 Kalorien und Nährwerte zählen, kostenlos und ohne Konto. Alle Daten bleiben auf dem Gerät.
 
 - Strichcodes scannen, Grundlebensmittel, Backwaren und 80.000 Markenprodukte schon beim Tippen suchen, auch ohne Internet; Seltenes online nachschlagen
-- Eigene Produkte, Schnelleintrag, eigene Vorlagen, Mahlzeiten vom Vortag übernehmen
+- Eigene Produkte, Schnelleintrag, eigene Vorlagen, zuletzt Gegessenes je Mahlzeit
 - Protein, Kohlenhydrate, Fett, dazu Ballaststoffe, Zucker, Salz, Vitamine und Mineralstoffe
 - Punkte von 1 bis 15 für Lebensmittel, Mahlzeiten und Tage
 - Eigene Ziele für Ruhe- und Trainingstage, Wasser, Gewicht mit Trend, Verlauf, Backup als Datei mit Erinnerung alle 7 Tage
