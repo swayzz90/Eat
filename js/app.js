@@ -10,7 +10,7 @@ import { KINDS, kindOf, burn, parseSteps, parsePlan, guessMinutes } from './move
 import { startCamera, readPhoto, validEan } from './scan.js';
 import { h, icon, nf, gf, kg, parse, ring, meter, toast, ask } from './ui.js';
 
-export const VERSION = '1.9.0';
+export const VERSION = '1.9.1';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const MEAL_ICONS = ['cup', 'fork', 'bowl', 'apple'];
@@ -170,7 +170,7 @@ const lastCard = meal_ => {
   })}</section>`;
 };
 function meal(v) {
-  const items = mealItems(S.day, v.meal), t = total(items), goal = goalOf(S.day), before = addDays(S.day, -1), prev = mealItems(before, v.meal);
+  const items = mealItems(S.day, v.meal), t = total(items), goal = goalOf(S.day);
   return h`${backBar()}<div class="title"><h1>${MEALS[v.meal]}</h1><span class="sub-t">${dayTitle(S.day)}${items.length > 0 && `, ${nf(t.sum.kcal)} kcal`}</span></div>
   <div class="stack">${openPlans(S.day, v.meal).map(p => h`<section class="card between"><button class="txt" data-do="recipe" data-id="${p.recipe}"><span class="s14 muted">Geplant</span><br><b>${p.name}</b></button><button class="chip" data-do="eat-plan" data-id="${p.id}">Eintragen</button></section>`)}
   ${items.length ? h`
@@ -180,7 +180,7 @@ function meal(v) {
     <section class="card">${nutrients(t.sum, t.miss, t.count)}</section>
     <button class="btn soft" data-do="save-template">Als Vorlage speichern</button>
     <label class="btn soft" style="position:relative">Auf anderen Tag kopieren<input type="date" class="cover" data-in="copy-meal" data-meal="${v.meal}" aria-label="Zieltag wählen" style="position:absolute;inset:0;opacity:0;width:100%;height:100%"></label>`
-    : h`<p class="empty">Noch nichts eingetragen.</p>${prev.length > 0 && h`<button class="btn soft" data-do="copy-prev" data-meal="${v.meal}">${daysBetween(today(), before) === -1 ? 'Von gestern' : 'Vom Vortag'} übernehmen (${nf(total(prev).sum.kcal)} kcal)</button>`}${lastCard(v.meal)}`}
+    : h`<p class="empty">Noch nichts eingetragen.</p>${lastCard(v.meal)}`}
   </div><div class="cta"><button class="btn" data-do="add" data-meal="${v.meal}">${icon('plus')}Hinzufügen</button></div>`;
 }
 
@@ -993,7 +993,6 @@ const DO = {
     await del('foods', f.id);
     pop(S.stack.at(-2)?.type === 'food' ? 2 : 1);
   },
-  'copy-prev': d => addCopies(mealItems(addDays(S.day, -1), Number(d.meal)), S.day, Number(d.meal), 'Übernommen'),
   'save-template': async () => {
     const v = top(), name = await ask({ title: 'Vorlage speichern', ok: 'Speichern', input: { label: 'Name', value: `Mein ${MEALS[v.meal]}`.replace('Mein Snacks', 'Mein Snack') } });
     if (!name) return;
