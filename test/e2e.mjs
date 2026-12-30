@@ -41,6 +41,7 @@ const has = async s => { try { await page.waitForFunction(x => document.body.inn
 const shot = async (n, full = true) => {
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(wide <= 0, `${n}: ${wide}px zu breit`);
+  assert.ok(!/von 15\b|Punkten|\d Punkte?\b/.test(await page.evaluate(() => document.body.innerText)) && !(await page.locator('.pts, .score').count()), `${n}: Punkte sichtbar`);
   if (shots) { await page.waitForTimeout(450); await page.screenshot({ path: join(shots, n + '.png'), fullPage: full }); }
 };
 const step = async (name, f) => { try { await f(); console.log('ok  ', name); } catch (e) { console.log('FEHLER', name, '\n', e.message.slice(0, 900)); process.exitCode = 1; if (shots) await page.screenshot({ path: join(shots, 'fehler.png') }); throw e; } };
@@ -58,7 +59,7 @@ try {
   await step('Suchen und eintragen', async () => {
     await go('Frühstück eintragen'); await shot('03-eintragen');
     await page.fill('input[type=search]', 'haferfl'); await has('Haferflocken'); await shot('04-suche');
-    await page.locator('.row .main').first().click(); await has('von 15 Punkten');
+    await page.locator('.row .main').first().click(); await has('kcal pro 100');
     await page.fill('#amount', '65,5'); await page.locator('#amount').blur(); await go('Mehr'); assert.equal(await page.inputValue('#amount'), '75,5');
     await page.fill('#amount', '80'); await shot('05-produkt'); await go('Zum Frühstück hinzufügen'); await has('eingetragen');
     assert.match(await text(), /27\d von/);
@@ -97,7 +98,7 @@ try {
     await page.locator('[data-form=own] button[type=submit]').click(); await has('Namen ein');
     await page.fill('[name=name]', 'Proteinriegel "Test" & Co'); await page.fill('[name=kcal]', '1500'); await page.locator('[data-form=own] button[type=submit]').click(); await has('900 kcal');
     for (const [k, v] of [['kcal', '360'], ['p', '33'], ['c', '35,5'], ['f', '9'], ['pn', '1 Riegel'], ['pg', '55']]) await page.fill(`[name=${k}]`, v);
-    await shot('09-eigenes'); await page.locator('[data-form=own] button[type=submit]').click(); await has('von 15 Punkten');
+    await shot('09-eigenes'); await page.locator('[data-form=own] button[type=submit]').click(); await has('360 kcal pro 100');
     assert.equal(await page.inputValue('#amount'), '55'); await go('Snack', true); await go('Zu den Snacks hinzufügen'); await has('198 von');
   });
   await step('Schnelleintrag', async () => {
@@ -153,7 +154,7 @@ try {
   });
   await step('Nährstoffe suchen', async () => {
     await page.locator('.nav button').first().click(); await go('Frühstück eintragen'); await go('Nährstoffe'); await go('Eisen'); await has('Referenzmenge pro Tag: 14 mg'); await shot('43-eisen'); await go('pro 100 kcal');
-    await page.locator('.row').first().click(); await has('von 15 Punkten'); await go('Eisen'); await go('Suche'); await go('Heute');
+    await page.locator('.row').first().click(); await has('kcal pro 100'); await go('Eisen'); await go('Suche'); await go('Heute');
     await page.locator('.goal .open').click(); await go('Magnesium'); await has('Referenzmenge'); await go('Nährwerte'); await go('Heute');
   });
   await step('Kalorien verteilen', async () => {

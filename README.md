@@ -5,7 +5,6 @@ Kalorien und Nährwerte zählen, kostenlos und ohne Konto. Alle Daten bleiben au
 - Strichcodes scannen, Grundlebensmittel, Backwaren und 80.000 Markenprodukte schon beim Tippen suchen, auch ohne Internet; Seltenes online nachschlagen
 - Eigene Produkte, Schnelleintrag, eigene Vorlagen, zuletzt Gegessenes je Mahlzeit
 - Protein, Kohlenhydrate, Fett, dazu Ballaststoffe, Zucker, Salz, Vitamine und Mineralstoffe
-- Punkte von 1 bis 15 für Lebensmittel, Mahlzeiten und Tage
 - Eigene Ziele für Ruhe- und Trainingstage, Wasser, Gewicht mit Trend, Verlauf, Backup als Datei mit Erinnerung alle 7 Tage
 - Wochenbericht, Suche nach guten Nährstoffquellen, Verbrauch, der aus Essen und Gewicht mitlernt
 - Rezepte: Bibliothek mit 32 Rezepten, eigene Rezepte, Zutatenlisten einfügen, Wochenplan mit Einkaufsliste
@@ -32,7 +31,7 @@ Kein Build-Schritt, keine Abhängigkeiten.
 | Lebensmittelliste neu erzeugen | `python3 tools/bls.py BLS_4_0_Daten_2025_DE.xlsx` |
 | Markenprodukte neu erzeugen | siehe `tools/produkte.py` |
 
-`js/nutri.js` rechnet (Summen, Punkte, Ziele, Trend), `js/store.js` speichert in IndexedDB, `js/foods.js` sucht Lebensmittel, `js/scan.js` liest Strichcodes, `js/recipes.js` kümmert sich um Rezepte, `js/move.js` um Training und Schritte, `js/app.js` zeigt die Ansichten. Alltagsnamen und Portionen stehen in `tools/alltag.txt`, die mitgelieferten Rezepte in `data/rezepte.json`. Sie sind für die App geschrieben. Rezepte aus Büchern gehören nicht ins Repo, die App liest sie als Datei ein und speichert sie nur auf dem Gerät.
+`js/nutri.js` rechnet (Summen, Ziele, Trend), `js/store.js` speichert in IndexedDB, `js/foods.js` sucht Lebensmittel, `js/scan.js` liest Strichcodes, `js/recipes.js` kümmert sich um Rezepte, `js/move.js` um Training und Schritte, `js/app.js` zeigt die Ansichten. Alltagsnamen und Portionen stehen in `tools/alltag.txt`, die mitgelieferten Rezepte in `data/rezepte.json`. Sie sind für die App geschrieben. Rezepte aus Büchern gehören nicht ins Repo, die App liest sie als Datei ein und speichert sie nur auf dem Gerät.
 
 Bei jeder Änderung `VERSION` in `sw.js` und `js/app.js` erhöhen, sonst zeigt das Handy den alten Stand.
 

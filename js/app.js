@@ -1,5 +1,5 @@
 import {
-  EXTRAS, MICROS, MEALS, MEALS_SHORT, ACTIVITY, AIMS, KEYS, known, total, score, foodScore, reasons, carbsFor, fromProtein, suggest,
+  EXTRAS, MICROS, MEALS, MEALS_SHORT, ACTIVITY, AIMS, KEYS, known, total, score, foodScore, carbsFor, fromProtein, suggest,
   NUTRIENTS, DEFAULT_SHARES, refOf, sources, weekReport, expenditure, adjustGoals, baseRate,
   mealFor, mealBudgets, trend, dayKey, dayDate, addDays, daysBetween, weekOf,
 } from './nutri.js';
@@ -10,7 +10,7 @@ import { KINDS, kindOf, burn, parseSteps, parsePlan, guessMinutes } from './move
 import { startCamera, readPhoto, validEan } from './scan.js';
 import { h, icon, nf, gf, kg, parse, ring, meter, toast, ask } from './ui.js';
 
-export const VERSION = '1.9.1';
+export const VERSION = '1.10.0';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const MEAL_ICONS = ['cup', 'fork', 'bowl', 'apple'];
@@ -80,8 +80,8 @@ function heute() {
     <button class="open macros" data-do="details" aria-label="Alle Nährwerte des Tages">${macro('Protein', 'p')}${macro('Kohlenh.', 'c', 'c')}${macro('Fett', 'f', 'f')}${extra('Ballaststoffe', 'fib', goal.fib)}${extra('Zucker', 'sug', 90)}${extra('Salz', 'salt', 6, 1)}</button>
   </section>
   <section class="card flat" aria-label="Mahlzeiten">${MEALS.map((name, m) => {
-    const items = entries.filter(e => e.meal === m), k = total(items).sum.kcal, s = score(items, goal);
-    return h`<div class="row tall"><button class="main" data-do="meal" data-meal="${m}">${ring(budgets[m] ? k / budgets[m] : 0, 46, 4, icon(MEAL_ICONS[m]))}<span class="txt"><span class="name">${name}</span><span class="s14 muted">${nf(k)} von ${nf(budgets[m])} kcal${s && ` · ${s.points} ${s.points === 1 ? 'Punkt' : 'Punkte'}`}</span>${openPlans(S.day, m).map(p => h`<span class="s14 plan">Geplant: ${p.name}</span>`)}</span></button><button class="add" data-do="add" data-meal="${m}" aria-label="${name} eintragen">${icon('plus')}</button></div>`;
+    const items = entries.filter(e => e.meal === m), k = total(items).sum.kcal;
+    return h`<div class="row tall"><button class="main" data-do="meal" data-meal="${m}">${ring(budgets[m] ? k / budgets[m] : 0, 46, 4, icon(MEAL_ICONS[m]))}<span class="txt"><span class="name">${name}</span><span class="s14 muted">${nf(k)} von ${nf(budgets[m])} kcal</span>${openPlans(S.day, m).map(p => h`<span class="s14 plan">Geplant: ${p.name}</span>`)}</span></button><button class="add" data-do="add" data-meal="${m}" aria-label="${name} eintragen">${icon('plus')}</button></div>`;
   })}</section>
   <section class="card flat" aria-label="Bewegung, Wasser und Gewicht">
     <div class="row"><button class="main" data-do="move">${ring(0, 46, 4, icon('move'))}<span class="txt"><span class="name">Bewegung</span><span class="s14 muted">${moveSummary(mv)}</span></span></button><button class="add" data-do="move" aria-label="Training oder Aktivität eintragen">${icon('plus')}</button></div>
@@ -131,17 +131,12 @@ const micros = (sum, miss, count, link = false) => h`<div>${MICROS.map(([k, name
   return link ? h`<button class="mic" data-do="nutrient" data-k="${k}">${row}</button>` : h`<div class="mic">${row}</div>`;
 })}</div>`;
 
-const scoreCard = s => (s
-  ? h`<section class="card score" aria-label="Bewertung"><div class="l"><span class="big">${s.points}</span><span class="txt"><span class="name" style="font-size:17px;font-weight:600">von 15 Punkten</span><br><span class="s14 muted">${reasons(s)}</span></span></div><div class="dots" aria-hidden="true">${Array.from({ length: 15 }, (_, i) => h`<i class="${i < s.points && 'x'}"></i>`)}</div></section>`
-  : null);
 const backBar = (right = '') => h`<div class="top"><button class="pill" data-do="back">${icon('back')}${nameOf(S.stack.at(-2))}</button>${right}</div>`;
-const points = s => (s ? h`<span class="pts ${s.points >= 11 && 'hi'}" aria-label="${s.points} von 15 Punkten">${s.points}</span>` : null);
 
 function details() {
   const items = entriesOf(S.day), t = total(items), goal = goalOf(S.day);
   return h`${backBar()}<div class="title"><h1>Nährwerte</h1><span class="sub-t">${dayTitle(S.day)}, ${dayShort(S.day)}</span></div>
   ${!items.length ? h`<p class="empty">Für diesen Tag ist noch nichts eingetragen.</p>` : h`<div class="stack">
-  ${scoreCard(score(items, goal))}
   <section class="card">${nutrients(t.sum, t.miss, t.count)}<div class="nut"><dt class="muted s14">Ballaststoffe, Tagesziel</dt><dd class="s14 muted">${nf(goal.fib)} g</dd></div></section>
   <section class="card"><h2>Vitamine und Mineralstoffe</h2><p class="s14 muted" style="margin:4px 0 10px">Anteil an der EU-Referenzmenge für Erwachsene. „Mind.“ heißt: Bei einem Teil der Lebensmittel fehlt die Angabe. Tippe auf einen Nährstoff, um gute Quellen zu sehen.</p>${micros(t.sum, t.miss, t.count, true)}</section></div>`}`;
 }
@@ -174,7 +169,7 @@ function meal(v) {
   return h`${backBar()}<div class="title"><h1>${MEALS[v.meal]}</h1><span class="sub-t">${dayTitle(S.day)}${items.length > 0 && `, ${nf(t.sum.kcal)} kcal`}</span></div>
   <div class="stack">${openPlans(S.day, v.meal).map(p => h`<section class="card between"><button class="txt" data-do="recipe" data-id="${p.recipe}"><span class="s14 muted">Geplant</span><br><b>${p.name}</b></button><button class="chip" data-do="eat-plan" data-id="${p.id}">Eintragen</button></section>`)}
   ${items.length ? h`
-    ${scoreCard(score(items, goal))}${restHint(goal)}
+    ${restHint(goal)}
     <section class="card flat">${items.map(e => h`<div class="row"><button class="main" data-do="edit" data-id="${e.id}"><span class="txt"><span class="name">${e.name}</span><span class="s14 muted">${e.quick ? 'Schnelleintrag' : `${nf(e.g, 1)} ${e.unit || 'g'}`}${known(e.n.p) && ` · ${gf(e.n.p * e.g / 100)} g Protein`}</span></span><span class="val">${nf(e.n.kcal * e.g / 100)} kcal</span></button></div>`)}</section>
     ${lastCard(v.meal)}
     <section class="card">${nutrients(t.sum, t.miss, t.count)}</section>
@@ -195,8 +190,7 @@ function add(v) {
   <div id="results">${results(v)}</div>`;
 }
 const foodRow = f => {
-  const s = foodScore(f, goalOf(S.day));
-  return h`<div class="row"><button class="main" data-do="food" data-id="${f.id}"><span class="txt"><span class="name">${f.name}</span><span class="s14 muted">${f.brand && `${f.brand} · `}${!known(f.n.kcal) ? 'Kalorien fehlen' : f.src === 'rec' ? `Rezept · ${nf(f.n.kcal * f.portions[0].g / 100)} kcal pro Portion` : `${nf(f.n.kcal)} kcal pro 100 ${f.unit || 'g'}`}</span></span></button>${points(s)}<button class="add" data-do="quick-add" data-id="${f.id}" aria-label="${f.name}, ${nf(startAmount(f), 1)} ${f.unit || 'g'} eintragen">${icon('plus')}</button></div>`;
+  return h`<div class="row"><button class="main" data-do="food" data-id="${f.id}"><span class="txt"><span class="name">${f.name}</span><span class="s14 muted">${f.brand && `${f.brand} · `}${!known(f.n.kcal) ? 'Kalorien fehlen' : f.src === 'rec' ? `Rezept · ${nf(f.n.kcal * f.portions[0].g / 100)} kcal pro Portion` : `${nf(f.n.kcal)} kcal pro 100 ${f.unit || 'g'}`}</span></span></button><button class="add" data-do="quick-add" data-id="${f.id}" aria-label="${f.name}, ${nf(startAmount(f), 1)} ${f.unit || 'g'} eintragen">${icon('plus')}</button></div>`;
 };
 // Treffer merken, damit ein Tipp auf die Zeile das passende Lebensmittel findet
 const shown = new Map();
@@ -243,11 +237,11 @@ const perName = v => (v.food.portions || []).find(p => p.g === v.per)?.n.replace
 const countText = v => (v.g ? nf(v.g / v.per, 1).replace('.', '') : '');
 const counter = v => h`<div class="count"><span class="txt"><span class="name">Anzahl</span><span class="s14 muted" id="count-name">${perName(v)}</span></span><button class="add" data-do="count-less" aria-label="Ein Stück weniger">${icon('minus')}</button><input id="count" inputmode="decimal" value="${countText(v)}" data-in="count" aria-label="Anzahl" maxlength="4" autocomplete="off"><button class="add" data-do="count-more" aria-label="Ein Stück mehr">${icon('plus')}</button></div>`;
 function food(v) {
-  const f = v.food, unit = f.unit || 'g', s = foodScore(f, goalOf(S.day)), ready = known(f.n.kcal);
+  const f = v.food, unit = f.unit || 'g', ready = known(f.n.kcal);
   return h`${backBar(h`<button class="pill round ${data.foods.get(f.id)?.fav && 'on'}" data-do="fav" aria-pressed="${String(!!data.foods.get(f.id)?.fav)}" aria-label="Favorit">${icon('star')}</button>`)}
   <div class="title"><h1>${f.name}</h1><span class="sub-t">${f.brand && `${f.brand} · `}${ready ? `${nf(f.n.kcal)} kcal pro 100 ${unit}` : 'Kalorien fehlen'}</span></div>
   <div class="stack">
-  ${s ? scoreCard(s) : h`<p class="note">${f.noScore || f.n.f >= 70 ? 'Fette, Öle, Gewürze und Soßen bekommen einzeln keine Note. Sie zählen in der Mahlzeit mit.' : ready && f.n.kcal < 5 ? 'Fast ohne Kalorien, deshalb ohne Note.' : 'Ohne Kalorien, Protein, Kohlenhydrate und Fett kann ich keine Note berechnen.'}</p>`}
+  ${!ready && h`<p class="note">Trag die Werte unter „${f.src === 'own' ? 'Bearbeiten' : 'Werte korrigieren'}“ nach, dann kannst du speichern.</p>`}
   <section class="card">
     <div class="amount"><button class="add" data-do="less" aria-label="Weniger">${icon('minus')}</button><label><input id="amount" inputmode="decimal" value="${nf(v.g, 1).replace('.', '')}" data-in="amount" aria-label="Menge in ${unit === 'g' ? 'Gramm' : 'Milliliter'}" maxlength="6" autocomplete="off" style="width:${digits(v.g)}">${unit}</label><button class="add" data-do="more" aria-label="Mehr">${icon('plus')}</button></div>
     <div class="portions" id="portions">${portionChips(v)}</div>
@@ -362,12 +356,12 @@ async function saveQuick(form, v) {
 function templateRows() {
   const list = [...data.templates.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
   if (!list.length) return h`<p class="empty">Noch keine Vorlagen. Leg unter „Rezepte, Vorlagen“ mit „Neu“ eine an oder speichere eine Mahlzeit als Vorlage.</p>`;
-  return h`<section class="card flat">${list.map(t => { const s = total(t.items).sum; return h`<div class="row"><button class="main" data-do="template" data-id="${t.id}"><span class="txt"><span class="name">${t.name}</span><span class="s14 muted">${nf(s.kcal)} kcal · ${nf(s.p)} g Protein</span></span></button>${points(score(t.items, goalOf(S.day)))}<button class="add" data-do="use-template" data-id="${t.id}" aria-label="${t.name} eintragen">${icon('plus')}</button></div>`; })}</section>`;
+  return h`<section class="card flat">${list.map(t => { const s = total(t.items).sum; return h`<div class="row"><button class="main" data-do="template" data-id="${t.id}"><span class="txt"><span class="name">${t.name}</span><span class="s14 muted">${nf(s.kcal)} kcal · ${nf(s.p)} g Protein</span></span></button><button class="add" data-do="use-template" data-id="${t.id}" aria-label="${t.name} eintragen">${icon('plus')}</button></div>`; })}</section>`;
 }
 const vorlagen = () => h`<div class="stack"><p class="note">Mahlzeiten, die du öfter isst, mit einem Tipp eintragen.</p>${templateRows()}</div>`;
 function template(v) {
   const t = data.templates.get(v.id), s = total(t.items);
-  return h`${backBar()}<div class="title"><h1>${t.name}</h1><span class="sub-t">${nf(s.sum.kcal)} kcal</span></div><div class="stack">${scoreCard(score(t.items, goalOf(S.day)))}
+  return h`${backBar()}<div class="title"><h1>${t.name}</h1><span class="sub-t">${nf(s.sum.kcal)} kcal</span></div><div class="stack">
   <section class="card flat">${t.items.map(i => h`<div class="row"><span class="txt"><span class="name">${i.name}</span><span class="s14 muted">${i.quick ? 'Schnelleintrag' : `${nf(i.g, 1)} ${i.unit || 'g'}`}</span></span><span class="val">${nf(i.n.kcal * i.g / 100)} kcal</span></div>`)}</section>
   <section class="card">${nutrients(s.sum, s.miss, s.count)}</section>
   <p class="lab">Zu welcher Mahlzeit?</p>${mealSeg(v.meal)}
@@ -417,7 +411,7 @@ function recipeRows(v) {
   const none = v.recSrc === 'own' && !from.length && 'Noch keine eigenen Rezepte. Tippe oben auf „Neu“.';
   const empty = { fav: 'Tippe bei einem Rezept auf den Stern, dann steht es hier.', fits: `Heute sind noch ${nf(Math.max(0, left))} kcal übrig. Dafür habe ich kein Rezept gefunden.` };
   return h`<div class="stack">${v.recF === 'fits' && list.length > 0 && h`<p class="note">Heute sind noch ${nf(left)} kcal übrig.</p>`}
-  ${list.length ? h`<section class="card flat">${list.map(({ r, p, s }) => h`<button class="row link" data-do="recipe" data-id="${r.id}"><span class="txt"><span class="name">${r.name}</span><span class="s14 muted">${nf(p.kcal)} kcal · ${nf(p.p)} g Protein${r.minutes && ` · ${r.minutes} Min.`}</span></span>${points(s)}</button>`)}</section>`
+  ${list.length ? h`<section class="card flat">${list.map(({ r, p }) => h`<button class="row link" data-do="recipe" data-id="${r.id}"><span class="txt"><span class="name">${r.name}</span><span class="s14 muted">${nf(p.kcal)} kcal · ${nf(p.p)} g Protein${r.minutes && ` · ${r.minutes} Min.`}</span></span></button>`)}</section>`
     : h`<p class="empty">${none || (!v.recQ.trim() && empty[v.recF]) || (R.all().length ? 'Kein Rezept gefunden.' : 'Die Rezepte laden noch.')}</p>`}
   ${v.recSrc === 'own' && h`<label class="btn soft" style="position:relative">Rezept-Datei einspielen<input type="file" accept="application/json,.json" data-in="recipe-file" style="position:absolute;inset:0;opacity:0;width:100%;height:100%" aria-label="Rezept-Datei wählen"></label>`}</div>`;
 }
@@ -427,7 +421,6 @@ function recipe(v) {
   const r = R.byId(v.id), goal = goalOf(S.day), p = R.perPortion(r), t = total(r.items), one = r.portions, k = v.cook / r.portions, fav = R.isFav(r.id);
   return h`${backBar(h`<button class="pill round ${fav && 'on'}" data-do="rec-fav" aria-pressed="${String(fav)}" aria-label="Favorit">${icon('star')}</button>`)}
   <div class="title"><h1>${r.name}</h1><span class="sub-t">${nf(p.kcal)} kcal pro Portion${r.minutes && ` · ${r.minutes} Minuten`}${r.veg && ' · vegetarisch'}</span></div><div class="stack">
-  ${scoreCard(score(r.items, goal))}
   <section class="card"><div class="between"><h2>Zutaten</h2><div class="stepper"><button class="add" data-do="cook" data-n="-1" aria-label="Eine Portion weniger" ${v.cook <= 1 && 'disabled'}>${icon('minus')}</button><b>${servings(v.cook)}</b><button class="add" data-do="cook" data-n="1" aria-label="Eine Portion mehr">${icon('plus')}</button></div></div>
   <dl style="margin-top:10px">${r.items.map(i => h`<div class="nut"><dt>${i.name}</dt><dd>${amountText(i.g * k, i.unit)}</dd></div>`)}</dl></section>
   ${r.steps.length > 0 && h`<section class="card"><h2>Zubereitung</h2><ol class="steps">${r.steps.map(x => h`<li>${x}</li>`)}</ol></section>`}
@@ -455,11 +448,11 @@ function draftSum(r) {
   if (r.template) {
     if (!r.items.length) return '';
     const t = total(r.items).sum;
-    return h`<section class="card between"><span><b>${nf(t.kcal)} kcal</b><br><span class="s14 muted">zusammen, ${nf(t.p)} g Protein, ${nf(t.c)} g Kohlenh., ${nf(t.f)} g Fett</span></span>${points(score(r.items, goalOf(S.day)))}</section>`;
+    return h`<section class="card between"><span><b>${nf(t.kcal)} kcal</b><br><span class="s14 muted">zusammen, ${nf(t.p)} g Protein, ${nf(t.c)} g Kohlenh., ${nf(t.f)} g Fett</span></span></section>`;
   }
   if (!r.items.length || !(r.portions > 0)) return '';
-  const p = R.perPortion(r), s = score(r.items, goalOf(S.day));
-  return h`<section class="card between"><span><b>${nf(p.kcal)} kcal</b><br><span class="s14 muted">pro Portion, ${nf(p.p)} g Protein, ${nf(p.c)} g Kohlenh., ${nf(p.f)} g Fett</span></span>${points(s)}</section>`;
+  const p = R.perPortion(r);
+  return h`<section class="card between"><span><b>${nf(p.kcal)} kcal</b><br><span class="s14 muted">pro Portion, ${nf(p.p)} g Protein, ${nf(p.c)} g Kohlenh., ${nf(p.f)} g Fett</span></span></section>`;
 }
 const draftOf = r => (r ? { id: R.isOwn(r) ? r.id : undefined, name: r.name, portions: r.portions, minutes: r.minutes, meals: r.meals, items: r.items.map(i => ({ ...i })), source: r.source, weight: r.weight }
   : { name: '', portions: 2, minutes: null, meals: [], items: [], source: '' });
@@ -605,7 +598,7 @@ async function clipSteps() {
 const PER = [['portion', 'pro Portion'], ['kcal', 'pro 100 kcal'], ['g', 'pro 100 g']];
 function nutrient(v) {
   const [key, name, unit] = NUTRIENTS.find(x => x[0] === v.k), goal = goalOf(S.day), ref = refOf(key, goal), items = entriesOf(S.day), t = total(items);
-  // Nur Lebensmittel, die auch insgesamt gut abschneiden. Öle und Gewürze haben keine Note und bleiben drin.
+  // Nur Lebensmittel, die nach der internen Bewertung gut abschneiden. Öle und Gewürze werden nicht bewertet und bleiben drin.
   // Fertige Gerichte (X und Y im Schlüssel) sind keine gezielte Quelle: Pizza läge nur wegen der großen Portion vorn.
   const good = F.everydayFoods().filter(f => { if (/^bls:[XY]/.test(f.id)) return false; const s = foodScore(f, goal); return !s || s.points >= 8; });
   const list = sources(good, key, v.per).slice(0, 20);
@@ -613,7 +606,7 @@ function nutrient(v) {
   ${items.length > 0 && t.miss[key] < items.length && h`<section class="card stack"><div class="between"><span>${dayTitle(S.day)}</span><span class="muted">${t.miss[key] > 0 && 'mind. '}${amountOf(t.sum[key], unit)} · ${nf(t.sum[key] / ref * 100)} %</span></div>${meter(t.sum[key] / ref)}</section>`}
   <div class="seg" role="group" aria-label="Bezug">${PER.map(([k, n]) => h`<button class="${v.per === k && 'on'}" data-do="per" data-k="${k}" aria-pressed="${String(v.per === k)}">${n}</button>`)}</div>
   ${list.length ? h`<section class="card flat">${list.map(({ f, g, v: x }) => { shown.set(f.id, f); return h`<button class="row link" data-do="food" data-id="${f.id}" ${v.per === 'portion' && h`data-g="${g}"`}><span class="txt"><span class="name">${f.name}</span><span class="s14 muted">${v.per === 'portion' ? `${f.portions?.[0]?.n || '100 g'}${f.portions?.[0] ? `, ${nf(g)} g` : ''}` : v.per === 'g' ? '100 g' : `${nf(g)} g`} · ${nf(f.n.kcal * g / 100)} kcal</span></span><span class="val">${amountOf(x, unit)}<br><span class="s14">${nf(x / ref * 100)} %</span></span></button>`; })}</section>
-  <p class="note">Aus den Grundlebensmitteln in der App ohne Fertiggerichte, mit mindestens 8 Punkten oder ohne eigene Note.</p>` : h`<p class="empty">Die Liste lädt noch.</p>`}</div>`;
+  <p class="note">Aus den Grundlebensmitteln in der App ohne Fertiggerichte und ohne sehr ungünstige Lebensmittel.</p>` : h`<p class="empty">Die Liste lädt noch.</p>`}</div>`;
 }
 
 // ---------- Wochenbericht ----------
@@ -622,16 +615,15 @@ function week(v) {
   const days = weekOf(v.start), r = weekReport(weekDays(v.start)), last = weekReport(weekDays(addDays(v.start, -7))), now = v.start === weekOf(today())[0];
   const sport = days.filter(d => d <= today()).flatMap(movesOf), weights = allWeights(), tr = trend(weights), at = d => tr.filter(p => p.day <= d).at(-1), a = at(addDays(v.start, -1)), b = at(days[6]);
   const change = a && b && b.day >= days[0] ? b.trend - a.trend : null;
-  const versus = (x, y, unit) => (last ? h`<span class="s14 muted">Vorwoche ${nf(y, unit === 'P' ? 1 : 0)}${unit === 'g' && ' g'}</span>` : null);
-  const foods = list => h`<section class="card flat">${list.map(o => h`<div class="row"><span class="txt"><span class="name">${o.name}</span><span class="s14 muted">an ${o.days} ${o.days === 1 ? 'Tag' : 'Tagen'}, zusammen ${nf(o.g)} g und ${nf(o.kcal)} kcal</span></span>${points(o.s)}</div>`)}</section>`;
+  const versus = (y, unit) => (last ? h`<span class="s14 muted">Vorwoche ${nf(y)}${unit}</span>` : null);
+  const foods = list => h`<section class="card flat">${list.map(o => h`<div class="row"><span class="txt"><span class="name">${o.name}</span><span class="s14 muted">an ${o.days} ${o.days === 1 ? 'Tag' : 'Tagen'}, zusammen ${nf(o.g)} g und ${nf(o.kcal)} kcal</span></span></div>`)}</section>`;
   return h`${backBar()}<div class="title"><h1>Wochenbericht</h1></div>
   <div class="between" style="margin-bottom:12px"><button class="add" data-do="week-move" data-n="-7" aria-label="Woche davor">${icon('back')}</button><b>${xLabel(days[0])} bis ${xLabel(days[6])}</b><button class="add" data-do="week-move" data-n="7" aria-label="Woche danach" ${now && 'disabled'}>${icon('right')}</button></div>
   ${!r ? h`<p class="empty">In dieser Woche ist nichts eingetragen.</p>` : h`<div class="stack">
   ${now && h`<p class="note">Die Woche läuft noch. Der heutige Tag zählt schon mit.</p>`}
   <section class="card facts">
-    <div><span>Kalorien im Schnitt</span><b>${nf(r.kcal)}</b><span class="s14 muted">Ziel ${nf(r.goal)}</span>${versus(r.kcal, last?.kcal)}</div>
-    <div><span>Protein im Schnitt</span><b>${nf(r.p)} g</b><span class="s14 muted">Ziel ${nf(r.pGoal)} g</span>${versus(r.p, last?.p, 'g')}</div>
-    <div><span>Punkte im Schnitt</span><b>${r.score === null ? '–' : nf(r.score, 1)}</b><span class="s14 muted">von 15</span>${r.score !== null && known(last?.score) && versus(r.score, last.score, 'P')}</div>
+    <div><span>Kalorien im Schnitt</span><b>${nf(r.kcal)}</b><span class="s14 muted">Ziel ${nf(r.goal)}</span>${versus(last?.kcal)}</div>
+    <div><span>Protein im Schnitt</span><b>${nf(r.p)} g</b><span class="s14 muted">Ziel ${nf(r.pGoal)} g</span>${versus(last?.p, ' g')}</div>
     <div><span>Gewichtstrend</span><b>${change === null ? '–' : `${change > .05 ? '+' : change < -.05 ? '−' : '±'}${kg(Math.abs(change))} kg`}</b><span class="s14 muted">${change === null ? 'zu wenig Werte' : `jetzt ${kg(b.trend)} kg`}</span></div>
   </section>
   <section class="card"><dl><div class="nut"><dt>Tage eingetragen</dt><dd>${r.count} von 7</dd></div><div class="nut"><dt>Kalorien nah am Ziel (10 %)</dt><dd>${r.near} von ${r.count}</dd></div><div class="nut"><dt>Proteinziel erreicht (ab 90 %)</dt><dd>${r.protein} von ${r.count}</dd></div>${sport.length > 0 && h`<div class="nut"><dt>Training und Aktivitäten</dt><dd>${sport.length} Mal, etwa ${nf(tens(sport.reduce((a, m) => a + m.kcal, 0)))} kcal</dd></div>`}</dl></section>
@@ -748,7 +740,7 @@ function settings() {
   <p class="lab">Kamera zum Scannen</p>
   <section class="card stack s14 muted"><p>Das iPhone fragt bei einer App vom Home-Bildschirm nach jedem neuen Öffnen wieder nach der Kamera. Die App selbst kann das nicht abstellen.</p><p>Du kannst es in den iPhone-Einstellungen versuchen: „Apps“, „Safari“, „Kamera“, „Erlauben“. Dann dürfen aber alle Websites in Safari die Kamera ohne Rückfrage nutzen.</p></section>
   <p class="lab">Über die App</p>
-  <section class="card stack s14 muted"><p>Eat zählt Kalorien und Nährwerte, kostenlos und ohne Konto. Alles, was du einträgst, bleibt auf diesem Gerät. Die Suche läuft auf dem Gerät. Nur beim Scannen und bei „Online suchen“ fragt die App bei Open Food Facts nach.</p><p>Die Punkte von 1 bis 15 und der Verbrauch beim Sport sind Schätzungen, keine medizinische Bewertung.</p><p>Version ${VERSION} · ${out('https://github.com/swayzz90/Eat', 'Quelltext')}</p></section>
+  <section class="card stack s14 muted"><p>Eat zählt Kalorien und Nährwerte, kostenlos und ohne Konto. Alles, was du einträgst, bleibt auf diesem Gerät. Die Suche läuft auf dem Gerät. Nur beim Scannen und bei „Online suchen“ fragt die App bei Open Food Facts nach.</p><p>Der Verbrauch beim Sport ist eine Schätzung, keine medizinische Bewertung.</p><p>Version ${VERSION} · ${out('https://github.com/swayzz90/Eat', 'Quelltext')}</p></section>
   <p class="lab">Quellen und Lizenzen</p>
   <section class="card stack s14 muted"><p>Grundlebensmittel: Max Rubner-Institut (2025), ${out('https://blsdb.de', 'Bundeslebensmittelschlüssel 4.0')}, Lizenz ${out('https://creativecommons.org/licenses/by/4.0/deed.de', 'CC BY 4.0')}. Auswahl gerundet, Alltagsnamen und Portionen ergänzt.</p><p>Markenprodukte: ${out('https://de.openfoodfacts.org', 'Open Food Facts')}, Lizenz ${out('https://opendatacommons.org/licenses/odbl/1-0/', 'ODbL')}. Die Suche enthält einen Auszug mit 80.000 Produkten aus Deutschland. Ohne Gewähr.</p><p>Verbrauch beim Sport: ${out('https://pacompendium.com', 'Compendium of Physical Activities')} 2024.</p><p>Strichcode-Leser: ${out('https://github.com/Sec-ant/zxing-wasm', 'zxing-wasm')}, Lizenz MIT.</p></section></div>`;
 }

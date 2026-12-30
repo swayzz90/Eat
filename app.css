@@ -119,8 +119,6 @@ select.chip{font-size:16px;border:0}
 .add{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--btn);color:var(--btn-ink)}
 html[data-style="B"] .add{box-shadow:inset 1px 1px 0 rgba(255,255,255,.35),inset -1px -1px 0 rgba(255,255,255,.12)}
 html[data-style="D"] .add{box-shadow:0 2px 8px rgba(40,30,50,.12)}
-.pts{min-width:34px;height:28px;padding:0 6px;border-radius:14px;display:grid;place-items:center;font-size:15px;font-weight:700;border:2px solid var(--track);flex:none}
-.pts.hi{border-color:var(--ac)}
 .empty{padding:22px 4px;text-align:center;color:var(--ash);font-size:15px}
 .note{font-size:14px;color:var(--ash);padding:0 4px}
 .lab{font-size:15px;font-weight:600;color:var(--ash);padding:8px 4px 0}
@@ -160,11 +158,6 @@ html.light .field input,html.light .field select{background:rgba(255,255,255,.9)
 .cta .btn.danger{flex:none;width:56px;min-height:56px;padding:0;background:var(--pop)}
 
 /* Produkt */
-.score{display:flex;flex-direction:column;gap:16px}
-.score .big{font-size:58px}
-.score .l{display:flex;align-items:center;gap:14px}
-.dots{display:grid;grid-template-columns:repeat(15,1fr);gap:4px}
-.dots i{height:12px;border-radius:4px;background:var(--track)}.dots .x{background:var(--ac)}
 .amount{display:flex;align-items:center;justify-content:space-between;margin:-6px -8px 0}
 .amount .add{width:46px;height:46px}
 .amount label{display:flex;align-items:baseline;justify-content:center;gap:5px;font-size:28px;font-weight:700;letter-spacing:-.02em;cursor:text}
@@ -200,6 +193,7 @@ button.mic{width:100%;text-align:left}
 .mic .muted{display:inline-flex;align-items:center;gap:4px}.mic svg.i{width:16px;height:16px}
 .link{width:100%;text-align:left}.link>svg{color:var(--ash)}.row.link .val{text-align:right}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px}
+.facts div:last-child:nth-child(odd){grid-column:1/-1}
 .facts div{display:flex;flex-direction:column;gap:2px;font-size:14px;color:var(--ash)}
 .facts b{font-size:27px;line-height:1.15;font-weight:700;letter-spacing:-.02em;color:var(--ink)}
 
