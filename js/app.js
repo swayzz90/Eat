@@ -10,13 +10,14 @@ import { KINDS, kindOf, burn, parseSteps, parsePlan, guessMinutes } from './move
 import { startCamera, readPhoto, validEan } from './scan.js';
 import { h, icon, nf, gf, kg, parse, ring, meter, toast, ask } from './ui.js';
 
-export const VERSION = '1.8.0';
+export const VERSION = '1.9.0';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const MEAL_ICONS = ['cup', 'fork', 'bowl', 'apple'];
 const PER_FILTER = [['all', 'Alle'], ['fits', 'Passt heute'], ['protein', 'Viel Protein'], ['light', 'Unter 500 kcal'], ['quick', 'Bis 20 Min.'], ['veg', 'Vegetarisch'], ['fav', 'Favoriten']];
 const SOURCES = [['own', 'Eigene Rezepte'], ['lib', 'Rezepte-Vorlagen']];
 const TO_MEAL = ['Zum Frühstück', 'Zum Mittagessen', 'Zum Abendessen', 'Zu den Snacks'];
+const LAST_IN = ['Zuletzt beim Frühstück', 'Zuletzt beim Mittagessen', 'Zuletzt beim Abendessen', 'Zuletzt bei den Snacks'];
 const COLORS = ['Orange', 'Blau', 'Grün', 'Violett', 'Rot'];
 const STYLES = [['A', 'Dunkel'], ['B', 'Glas dunkel'], ['C', 'Weiß'], ['D', 'Glas hell']];
 
@@ -151,6 +152,23 @@ function restHint(goal) {
   const open_ = [p > 5 && `${nf(p)} g Protein`, f > 3 && `${nf(f)} g Ballaststoffe`].filter(Boolean);
   return h`<p class="note">${open_.length ? `Für den Tag fehlen noch ${open_.join(' und ')}.` : 'Protein und Ballaststoffe sind für diesen Tag geschafft.'}</p>`;
 }
+// Die letzten 5 verschiedenen Produkte dieser Mahlzeit, über alle Tage
+function lastIn(meal_) {
+  const seen = new Map();
+  for (const e of [...data.entries.values()].filter(e => e.meal === meal_).sort((a, b) => b.t - a.t)) {
+    const key = e.foodId || e.name;
+    if (!seen.has(key)) seen.set(key, e);
+    if (seen.size === 5) break;
+  }
+  return [...seen.values()];
+}
+const lastCard = meal_ => {
+  const list = lastIn(meal_);
+  return list.length > 0 && h`<p class="lab">${LAST_IN[meal_]}</p><section class="card flat last" aria-label="${LAST_IN[meal_]}">${list.map(e => {
+    const amount = e.quick ? 'Schnelleintrag' : `${nf(e.g, 1)} ${e.unit || 'g'}`;
+    return h`<div class="row"><button class="main" data-do="last" data-id="${e.id}"><span class="txt"><span class="name">${e.name}</span><span class="s14 muted">${amount} · ${nf(e.n.kcal * e.g / 100)} kcal</span></span></button><button class="add" data-do="again" data-id="${e.id}" aria-label="${e.name} wieder eintragen">${icon('plus')}</button></div>`;
+  })}</section>`;
+};
 function meal(v) {
   const items = mealItems(S.day, v.meal), t = total(items), goal = goalOf(S.day), before = addDays(S.day, -1), prev = mealItems(before, v.meal);
   return h`${backBar()}<div class="title"><h1>${MEALS[v.meal]}</h1><span class="sub-t">${dayTitle(S.day)}${items.length > 0 && `, ${nf(t.sum.kcal)} kcal`}</span></div>
@@ -158,10 +176,11 @@ function meal(v) {
   ${items.length ? h`
     ${scoreCard(score(items, goal))}${restHint(goal)}
     <section class="card flat">${items.map(e => h`<div class="row"><button class="main" data-do="edit" data-id="${e.id}"><span class="txt"><span class="name">${e.name}</span><span class="s14 muted">${e.quick ? 'Schnelleintrag' : `${nf(e.g, 1)} ${e.unit || 'g'}`}${known(e.n.p) && ` · ${gf(e.n.p * e.g / 100)} g Protein`}</span></span><span class="val">${nf(e.n.kcal * e.g / 100)} kcal</span></button></div>`)}</section>
+    ${lastCard(v.meal)}
     <section class="card">${nutrients(t.sum, t.miss, t.count)}</section>
     <button class="btn soft" data-do="save-template">Als Vorlage speichern</button>
     <label class="btn soft" style="position:relative">Auf anderen Tag kopieren<input type="date" class="cover" data-in="copy-meal" data-meal="${v.meal}" aria-label="Zieltag wählen" style="position:absolute;inset:0;opacity:0;width:100%;height:100%"></label>`
-    : h`<p class="empty">Noch nichts eingetragen.</p>${prev.length > 0 && h`<button class="btn soft" data-do="copy-prev" data-meal="${v.meal}">${daysBetween(today(), before) === -1 ? 'Von gestern' : 'Vom Vortag'} übernehmen (${nf(total(prev).sum.kcal)} kcal)</button>`}`}
+    : h`<p class="empty">Noch nichts eingetragen.</p>${prev.length > 0 && h`<button class="btn soft" data-do="copy-prev" data-meal="${v.meal}">${daysBetween(today(), before) === -1 ? 'Von gestern' : 'Vom Vortag'} übernehmen (${nf(total(prev).sum.kcal)} kcal)</button>`}${lastCard(v.meal)}`}
   </div><div class="cta"><button class="btn" data-do="add" data-meal="${v.meal}">${icon('plus')}Hinzufügen</button></div>`;
 }
 
@@ -908,6 +927,18 @@ const DO = {
     if (v.pick) return addIngredient(v.pick, f, g);
     const e = await addEntry(f, g, v.meal);
     toast(`${f.name}, ${nf(g, 1)} ${f.unit || 'g'} eingetragen`, 'Rückgängig', async () => { await del('entries', e.id); render(); });
+  },
+  // Aus „Zuletzt …“: Plus trägt dieselbe Menge ein, die Zeile öffnet das Produkt zum Ändern
+  again: async d => {
+    const e = data.entries.get(d.id), f = data.foods.get(e.foodId), item = f ? { ...e, name: f.name, n: { ...f.n } } : e;
+    await addCopies([item], S.day, top().meal, `${item.name} eingetragen`);
+    if (f) await F.remember(f, e.g);
+  },
+  last: d => {
+    const e = data.entries.get(d.id);
+    if (e.quick) return DO.again(d);
+    const f = data.foods.get(e.foodId) || { id: e.foodId, src: 'own', name: e.name, unit: e.unit, n: e.n, portions: [] };
+    openFood({ ...f, lastG: e.g }, top().meal);
   },
   own: () => { const v = top(); push({ type: 'own', back: 'Produkt', meal: v.meal, pick: v.pick, name: v.q?.trim() }); },
   quick: () => push({ type: 'quick', back: 'Schnelleintrag', meal: top().meal }),

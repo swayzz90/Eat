@@ -86,6 +86,8 @@ h1{font-size:34px;line-height:1.08;font-weight:700;letter-spacing:-.02em;overflo
 /* Karten */
 .card{background:var(--card);border:1px solid var(--rim);border-radius:var(--r);box-shadow:var(--edge);padding:18px}
 .card.flat{padding:4px 14px}
+/* Zeigt gut drei Zeilen, der Rest lässt sich darin scrollen */
+.card.last{max-height:232px;overflow-y:auto;overscroll-behavior:contain}
 .card h2{font-size:17px;font-weight:600}
 .big{font-size:50px;line-height:1;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .muted{color:var(--ash)}.s14{font-size:14px}.s15{font-size:15px}
