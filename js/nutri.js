@@ -1,4 +1,4 @@
-// Rechnen mit Nährwerten: Summen, Ziele, Punkte von 1 bis 15, Gewichtstrend.
+// Rechnen mit Nährwerten: Summen, Ziele, interne Bewertung, Gewichtstrend.
 // Alle Nährwerte eines Lebensmittels gelten pro 100 g. null heißt "keine Angabe" und ist nicht dasselbe wie 0.
 
 export const MACROS = ['kcal', 'p', 'c', 'f'];
@@ -14,7 +14,7 @@ export const MICROS = [
   ['Fe', 'Eisen', 'mg', 14], ['Zn', 'Zink', 'mg', 10], ['Jod', 'Jod', 'µg', 150],
 ];
 const NRV = Object.fromEntries(MICROS.map(m => [m[0], m[3]]));
-// Nur diese Stoffe zählen für die Punkte. Mit allen 18 käme fast jedes Lebensmittel leicht auf hohe Werte.
+// Nur diese Stoffe zählen für die Bewertung. Mit allen 18 käme fast jedes Lebensmittel leicht auf hohe Werte.
 const SCORED = ['A', 'C', 'Kv', 'Fol', 'B12', 'D', 'Ca', 'Fe', 'Mg', 'Kal', 'Zn'];
 export const KEYS = [...MACROS, ...EXTRAS.map(e => e[0]), 'alc', ...MICROS.map(m => m[0])];
 
@@ -39,7 +39,8 @@ export function total(items) {
 
 const hasMicros = n => SCORED.some(k => known(n[k]));
 
-// Punkte für ein Lebensmittel oder eine Mahlzeit. goal: { kcal, p, c, f, fib }. null = keine Note.
+// Interne Bewertung von 1 bis 15, wird nirgends angezeigt. Sie ordnet Rezepte und wählt Lebensmittel für Wochenbericht und Nährstoffsuche aus.
+// goal: { kcal, p, c, f, fib }. null = keine Bewertung.
 export function score(items, goal) {
   const t = total(items);
   if (!t.g || !t.sum.kcal) return null;
@@ -71,27 +72,14 @@ export function score(items, goal) {
   let q = .6 * Math.max(P, V ?? 0) + .15 * B + .25 * M + (V === null ? 0 : .1 * Math.min(P, V));
   if (V !== null && V >= .6 && kcal <= 60) q = Math.max(q, .6 * V + .4);   // Gemüse-Regel
   const minus = 2 * clamp((per('sug') - 10) / 30) + 2 * clamp((per('sat') - 5) / 10) + 2 * clamp((per('salt') - 1.2) / 1.8);
-  return { points: Math.round(clamp(1 + 14 * clamp(q) - minus, 1, 15)), P, V, B, M, per };
+  return { points: Math.round(clamp(1 + 14 * clamp(q) - minus, 1, 15)) };
 }
 
-// Öle, Fette, Gewürze und Soßen zählen nur im Gericht und bekommen einzeln keine Note.
+// Öle, Fette, Gewürze und Soßen zählen nur im Gericht und werden einzeln nicht bewertet.
 export function foodScore(food, goal) {
   if (food.noScore || (known(food.n.f) && food.n.f >= 70)) return null;
   if (!MACROS.every(k => known(food.n[k]))) return null;
   return score([{ n: food.n, g: 100 }], goal);
-}
-
-export function reasons(s) {
-  if (!s) return '';
-  const out = [];
-  if (s.P >= .75) out.push('viel Protein'); else if (s.P < .3) out.push('wenig Protein');
-  if (s.V !== null && s.V >= .6) out.push('viele Vitamine und Mineralstoffe');
-  if (s.per('f') <= 3) out.push('kaum Fett'); else if (s.per('f') > 20) out.push('viel Fett');
-  if (s.per('sug') > 15) out.push('viel Zucker');
-  if (s.per('salt') > 1.8) out.push('viel Salz');
-  if (s.B >= .75) out.push('viele Ballaststoffe');
-  const text = out.slice(0, 2).join(', ');
-  return text ? text[0].toUpperCase() + text.slice(1) : 'Ausgewogen';
 }
 
 // ---------- Ziele ----------
@@ -204,8 +192,8 @@ export function coverage(items, key) {
 // days: [{ day, items, goal }] mit nur den Tagen, an denen etwas eingetragen ist
 export function weekReport(days) {
   if (!days.length) return null;
-  const rows = days.map(d => { const s = total(d.items).sum; return { ...d, sum: s, score: score(d.items, d.goal)?.points ?? null }; });
-  const avg = f => rows.reduce((a, r) => a + f(r), 0) / rows.length, all = days.flatMap(d => d.items), scored = rows.filter(r => r.score !== null);
+  const rows = days.map(d => { const s = total(d.items).sum; return { ...d, sum: s }; });
+  const avg = f => rows.reduce((a, r) => a + f(r), 0) / rows.length, all = days.flatMap(d => d.items);
   const foods = new Map();
   for (const d of days) for (const i of d.items) {
     if (i.quick) continue;
@@ -221,7 +209,6 @@ export function weekReport(days) {
     count: rows.length, kcal: avg(r => r.sum.kcal), goal: avg(r => r.goal.kcal), p: avg(r => r.sum.p), pGoal: avg(r => r.goal.p),
     near: rows.filter(r => Math.abs(r.sum.kcal - r.goal.kcal) <= r.goal.kcal * .1).length,
     protein: rows.filter(r => r.sum.p >= r.goal.p * .9).length,
-    score: scored.length ? scored.reduce((a, r) => a + r.score, 0) / scored.length : null,
     best: rated.filter(o => o.s.points >= 11).sort((a, b) => b.s.points - a.s.points || b.kcal - a.kcal).slice(0, 3),
     weak: rated.filter(o => o.s.points <= 6).sort((a, b) => b.kcal - a.kcal).slice(0, 3),
     gaps: checked.map(x => ({ key: x[0], name: x[1], share: share(x) })).filter(x => x.share < .7).sort((a, b) => a.share - b.share).slice(0, 4),

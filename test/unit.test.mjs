@@ -14,14 +14,14 @@ await loadBls();
 const rest = N.DEFAULT_GOALS.rest;
 const first = q => searchLocal(q)[0];
 
-test('Bekannte Lebensmittel bekommen sinnvolle Punkte', () => {
+test('Die interne Bewertung ordnet bekannte Lebensmittel sinnvoll ein', () => {
   const list = { Brokkoli: [14, 15], Spinat: [14, 15], Magerquark: [13, 15], Linsen: [12, 15], Lachs: [10, 13], Haferflocken: [9, 12], Banane: [7, 10], Mandeln: [6, 10], Salami: [1, 4], Croissant: [1, 5], Vollmilchschokolade: [1, 3], Cola: [1, 1] };
   for (const [q, [lo, hi]] of Object.entries(list)) {
     const f = first(q), s = N.foodScore(f, rest);
     assert.ok(s && s.points >= lo && s.points <= hi, `${q} → ${f?.name}: ${s?.points}`);
   }
 });
-test('Keine Note für Öl, Wasser und unvollständige Angaben', () => {
+test('Keine Bewertung für Öl, Wasser und unvollständige Angaben', () => {
   assert.equal(N.foodScore(first('Olivenöl'), rest), null);
   assert.equal(N.score([{ n: { kcal: 0 }, g: 100 }], rest), null);
   assert.equal(N.foodScore({ n: { kcal: 200, p: null, c: 1, f: 1 } }, rest), null);
