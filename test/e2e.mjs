@@ -181,8 +181,25 @@ try {
     await go('Ein Stück mehr'); assert.deepEqual(await both(), ['120', '2']);
     await page.fill('#count', ''); await page.locator('#count').blur(); assert.deepEqual(await both(), ['60', '1']);
     await page.fill('#count', '3'); await go('1 Ei (M)'); await page.locator('#count').blur(); await shot('46-stueck'); await go('Zum Frühstück hinzufügen'); await has('eingetragen');
-    await page.locator('.row .main', { hasText: 'Frühstück' }).click(); await page.locator('.row .main', { hasText: 'Ei, roh' }).click(); assert.deepEqual(await both(), ['159', '3']);
+    await page.locator('.row .main', { hasText: 'Frühstück' }).click(); await page.locator('[data-do=edit]', { hasText: 'Ei, roh' }).click(); assert.deepEqual(await both(), ['159', '3']);
     await page.locator('[data-do=remove]').click(); await go('Heute'); await go('Ziele', true);
+  });
+  await step('Zuletzt je Mahlzeit', async () => {
+    const before = await page.evaluate(async () => {
+      const { data, put } = await import('./js/store.js'), n = kcal => ({ kcal, p: 5, c: 5, f: 5 });
+      const before = [...data.entries.keys()], now = Date.now();
+      for (let i = 1; i <= 7; i++) await put('entries', { id: 'last' + i, day: '2026-01-0' + i, meal: 3, foodId: 'x:' + i, name: 'Snack ' + i, g: 10 * i, n: n(100), t: now + i });
+      await put('entries', { id: 'last8', day: '2026-01-08', meal: 3, foodId: 'x:7', name: 'Snack 7', g: 75, n: n(100), t: now + 8 });
+      return before;
+    });
+    await page.locator('.nav button').first().click(); await page.locator('.row .main', { hasText: 'Snacks' }).click();
+    const box = page.locator('.card.last'), names = () => box.locator('.name').allInnerTexts();
+    assert.deepEqual(await names(), ['Snack 7', 'Snack 6', 'Snack 5', 'Snack 4', 'Snack 3']);
+    assert.ok(await box.evaluate(e => e.scrollHeight > e.clientHeight)); await shot('47-zuletzt');
+    await box.getByRole('button', { name: 'Snack 5 wieder eintragen' }).click(); await has('Snack 5 eingetragen'); assert.equal((await names())[0], 'Snack 5'); await has('Rückgängig');
+    await box.locator('.row .main', { hasText: 'Snack 7' }).click(); assert.equal(await page.inputValue('#amount'), '75'); await go('Zu den Snacks hinzufügen'); await has('Snack 7 eingetragen');
+    await page.evaluate(async keep => { const { data, del } = await import('./js/store.js'); await del('entries', ...[...data.entries.keys()].filter(k => !keep.includes(k))); }, before);
+    await go('Ziele', true);
   });
   await step('Rezepte: Bibliothek, Filter, eintragen', async () => {
     await page.locator('.nav button').nth(1).click(); await go('Rezepte', true).catch(() => {}); await page.locator('.seg button').first().click(); await has('Wähle oben'); assert.equal(await page.locator('#app .tabs').count(), 0); await shot('49-rezepte-zu');
