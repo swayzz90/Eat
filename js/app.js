@@ -10,7 +10,7 @@ import { KINDS, kindOf, burn, parseSteps, parsePlan, guessMinutes } from './move
 import { startCamera, readPhoto, validEan } from './scan.js';
 import { h, icon, nf, gf, kg, parse, ring, meter, toast, ask } from './ui.js';
 
-export const VERSION = '1.11.2';
+export const VERSION = '1.12.0';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const MEAL_ICONS = ['cup', 'fork', 'bowl', 'apple'];
@@ -58,6 +58,11 @@ const mealItems = (day, meal) => entriesOf(day).filter(e => e.meal === meal);
 const gear = () => h`<button class="pill round" data-do="settings" aria-label="Einstellungen">${icon('gear')}</button>`;
 
 // ---------- Heute ----------
+// Der große Kalorienring. Das Leuchten ist ein zweiter, weichgezeichneter Bogen, weil das iPhone CSS-Schatten an SVG-Formen nicht zeigt.
+const bigRing = (share, inner) => {
+  const r = 88, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, share)), arc = `${(c * v).toFixed(1)} ${c.toFixed(1)}`;
+  return h`<span class="ring big-ring"><svg class="r" width="196" height="196" stroke-width="16" aria-hidden="true"><defs><linearGradient id="ring-light" x1="0" y1="0" x2="1" y2="1"><stop style="stop-color:var(--ac);stop-opacity:.6"/><stop offset="1" style="stop-color:var(--ac)"/></linearGradient><filter id="ring-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8"/></filter></defs><circle class="t" cx="98" cy="98" r="${r}"/>${v > 0 && h`<circle class="glow" cx="98" cy="98" r="${r}" stroke-dasharray="${arc}" filter="url(#ring-glow)"/><circle class="v" cx="98" cy="98" r="${r}" stroke-dasharray="${arc}" style="stroke:url(#ring-light)"/>`}</svg>${inner}</span>`;
+};
 function heute() {
   const goal = goalOf(S.day), entries = entriesOf(S.day), t = total(entries).sum, info = dayInfo(S.day), set_ = data.settings;
   const left = goal.kcal - Math.round(t.kcal), budgets = mealBudgets(goal.kcal, set_.shares);
@@ -75,8 +80,8 @@ function heute() {
   <div class="stack">
   ${!set_.goalsSet && h`<section class="card"><div class="stack"><h2>Willkommen bei Eat</h2><p class="muted s15">Mit Größe, Gewicht und Ziel rechne ich deine Tageswerte aus. Bis dahin gelten 2.400 kcal als Platzhalter.</p><button class="btn soft" data-do="profile">Ziele einrichten</button></div></section>`}
   <section class="card goal" aria-label="Tagesziel">
-    <div class="up"><button data-do="details" aria-label="Alle Nährwerte des Tages"><span class="big">${nf(Math.abs(left))}</span><br><span class="s15 muted">${left >= 0 ? 'kcal übrig' : 'kcal über dem Ziel'}</span></button>
-    <div class="right"><button class="chip ${(mv.credit > 0 || mv.flat > 0) && 'on'}" data-do="move" aria-label="Training und Bewegung">${mv.credit > 0 ? `+${nf(mv.credit + mv.flat)} kcal` : mv.flat ? 'Trainingstag' : 'Ruhetag'}</button><span class="s14 muted">${nf(t.kcal)} von ${nf(goal.kcal)}</span></div></div>
+    <button class="hero" data-do="details" aria-label="Alle Nährwerte des Tages">${bigRing(t.kcal / goal.kcal, h`<span class="mid"><span class="big">${nf(Math.abs(left))}</span><span class="s15 muted">${left >= 0 ? 'kcal übrig' : 'kcal über dem Ziel'}</span><span class="s14 muted">${nf(t.kcal)} von ${nf(goal.kcal)}</span></span>`)}</button>
+    <button class="chip ${(mv.credit > 0 || mv.flat > 0) && 'on'}" data-do="move" aria-label="Training und Bewegung">${mv.credit > 0 ? `+${nf(mv.credit + mv.flat)} kcal` : mv.flat ? 'Trainingstag' : 'Ruhetag'}</button>
     <button class="open macros" data-do="details" aria-label="Alle Nährwerte des Tages">${macro('Protein', 'p')}${macro('Kohlenh.', 'c', 'c')}${macro('Fett', 'f', 'f')}${extra('Ballaststoffe', 'fib', goal.fib)}${extra('Zucker', 'sug', 90)}${extra('Salz', 'salt', 6, 1)}</button>
   </section>
   <section class="card flat" aria-label="Mahlzeiten">${MEALS.map((name, m) => {
@@ -1416,6 +1421,8 @@ document.addEventListener('visibilitychange', () => {
 try {
   await open();
   if (!data.settings.firstUse) await set({ firstUse: today() });
+  // Einmalig auf den gewählten Entwurf stellen (Glas hell, Blau). Danach gilt, was in den Einstellungen gewählt wird.
+  if (!data.settings.look9) await set({ style: 'D', color: 2, look9: true });
   applyDesign();
   render();
   remindBackup();

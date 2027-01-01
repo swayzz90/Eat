@@ -98,8 +98,13 @@ h1{font-size:34px;line-height:1.08;font-weight:700;letter-spacing:-.02em;overflo
 .muted{color:var(--ash)}.s14{font-size:14px}.s15{font-size:15px}
 .between{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .goal{display:flex;flex-direction:column;gap:18px}
-.goal .up{display:flex;justify-content:space-between;align-items:stretch;gap:10px}
-.goal .right{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end}
+.goal .hero{align-self:center;text-align:center;border-radius:50%}
+.big-ring{width:196px;height:196px}
+.big-ring svg.r{overflow:visible}
+.big-ring .glow{stroke:var(--ac);stroke-linecap:round;opacity:.8}
+.big-ring .mid{display:flex;flex-direction:column;align-items:center;gap:3px}
+.big-ring .big{font-size:46px}
+.goal>.chip{align-self:center}
 .goal .open{width:100%}
 .chip{min-height:36px;padding:0 14px;border-radius:18px;background:var(--btn);color:var(--btn-ink);font-size:14px;font-weight:600;white-space:nowrap;position:relative;display:inline-flex;align-items:center;gap:6px}
 .chip::after{content:"";position:absolute;inset:-5px 0}
@@ -109,9 +114,9 @@ select.chip{font-size:16px;border:0}
 .macros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .macro{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--ash);white-space:nowrap}
 .macro b{font-size:23px;font-weight:700;color:var(--ink);letter-spacing:-.03em}
-.meter{height:7px;border-radius:4px;background:var(--track);overflow:hidden}
-.meter i{display:block;height:100%;border-radius:4px;background:var(--ac);transition:width .4s}
-.meter.c i{background:var(--carb)}.meter.f i{background:var(--fat)}.meter.x i{background:var(--ash)}
+/* Schräge Balken in der Blattform des App-Symbols */
+.meter{height:11px;border-radius:8px 2px;background:var(--track);overflow:hidden;transform:skewX(-24deg)}
+.meter i{display:block;height:100%;border-radius:8px 2px;background:linear-gradient(90deg,var(--ac),rgba(var(--glow),.5));transition:width .4s}
 
 /* Listen */
 .row{display:flex;align-items:center;gap:13px;min-height:64px;padding:9px 0;border-bottom:1px solid var(--line)}
@@ -138,6 +143,8 @@ html[data-style="B"] .nav,html[data-style="D"] .nav{left:16px;right:16px;bottom:
 .nav button svg{width:24px;height:24px;stroke-width:1.7}
 .nav .on{color:var(--at);font-weight:600}
 .nav .scan{width:54px;height:54px;border-radius:50%;justify-self:center;background:var(--ac);color:var(--on)}
+/* Knöpfe, die etwas eintragen, in der gewählten Farbe */
+html .add[data-do=add],html .add[data-do=again],html .add[data-do=quick-add],html .add[data-do=use-template],html .add[data-do=move],html .add[data-do=weight],html .add[data-do=water][data-ml="250"],.nav .scan{background:linear-gradient(rgba(255,255,255,.2),rgba(255,255,255,0)),var(--ac);color:var(--on);box-shadow:inset 1px 1px 0 rgba(255,255,255,.4),0 4px 12px rgba(var(--glow),.35)}
 .nav .scan svg{width:27px;height:27px;stroke-width:2.1}
 
 /* Eingaben */
