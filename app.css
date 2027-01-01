@@ -88,6 +88,11 @@ h1{font-size:34px;line-height:1.08;font-weight:700;letter-spacing:-.02em;overflo
 .card.flat{padding:4px 14px}
 /* Zeigt gut drei Zeilen, der Rest lässt sich darin scrollen */
 .card.last{max-height:232px;overflow-y:auto;overscroll-behavior:contain}
+/* Mahlzeit: der erste Bildschirm endet 12px über „Hinzufügen“, dort sitzt „Zuletzt“ */
+#app.meal-page{padding-bottom:calc(max(var(--bottom),14px) + 74px)}
+.fill{display:flex;flex-direction:column;min-height:calc(100vh - var(--top) - max(var(--bottom),14px) - 88px);min-height:calc(100dvh - var(--top) - max(var(--bottom),14px) - 88px)}
+.dock{display:flex;flex-direction:column;gap:12px;margin-top:auto;padding-top:12px}
+.stack.more{padding-top:calc(max(var(--bottom),14px) + 74px)}
 .card h2{font-size:17px;font-weight:600}
 .big{font-size:50px;line-height:1;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .muted{color:var(--ash)}.s14{font-size:14px}.s15{font-size:15px}
@@ -257,6 +262,8 @@ html.light .ing input{background:rgba(255,255,255,.9)}
 
 /* Hinweise und Rückfragen */
 #toast{position:fixed;z-index:40;left:16px;right:16px;bottom:calc(max(var(--bottom),12px) + 86px);max-width:488px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;border-radius:26px;padding:8px 8px 8px 20px;background:var(--pop);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.3);font-size:15px;font-weight:500;opacity:0;transform:translateY(12px);pointer-events:none;transition:.2s}
+/* Auf der Mahlzeit-Seite oben, sonst verdeckt die Meldung die „Zuletzt“-Liste */
+#app.meal-page~#toast{top:calc(var(--top) + 66px);bottom:auto}
 #toast.on{opacity:1;transform:none;pointer-events:auto}
 #toast button{min-height:44px;padding:0 16px;color:var(--at);font-weight:700}
 dialog{border:1px solid var(--line);border-radius:28px;background:var(--pop);color:var(--ink);padding:22px;width:min(360px,calc(100% - 40px));box-shadow:0 20px 60px rgba(0,0,0,.4)}
