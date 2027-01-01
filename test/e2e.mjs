@@ -132,7 +132,11 @@ try {
   await step('Nährwerte des Tages', async () => { await page.locator('.goal .open').click(); await has('Vitamine und Mineralstoffe'); await has('mind.'); await shot('15-naehrwerte'); await go('Heute'); });
   await step('Morgen: Zuletzt-Kasten statt Vortag', async () => {
     const day = await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, 0)}-${String(d.getDate()).padStart(2, 0)}`; });
-    await page.locator('.date input').fill(day); await has('Morgen'); await page.locator('.row .main', { hasText: 'Frühstück' }).click(); await has('Haferflocken'); assert.equal(await page.getByText('übernehmen').count(), 0); await page.locator('[data-do=again]').first().click(); await go('Rückgängig'); await has('Noch nichts'); await go('Morgen');
+    await page.locator('.date input').fill(day); await has('Morgen'); await page.locator('.row .main', { hasText: 'Frühstück' }).click(); await has('Haferflocken'); assert.equal(await page.getByText('übernehmen').count(), 0); await page.locator('[data-do=again]').first().click(); await go('Rückgängig'); await has('Noch nichts');
+    // „Zuletzt“ sitzt kurz über „Hinzufügen“, die leere Seite lässt sich nicht verschieben
+    const pos = await page.evaluate(() => ({ gap: document.querySelector('.cta').getBoundingClientRect().top - document.querySelector('.card.last').getBoundingClientRect().bottom, scroll: document.documentElement.scrollHeight - innerHeight }));
+    assert.ok(pos.gap >= 8 && pos.gap <= 20 && pos.scroll <= 0, JSON.stringify(pos)); await shot('48-zuletzt-unten', false);
+    await go('Morgen');
   });
   await step('Verlauf mit 60 Tagen', async () => {
     await page.evaluate(async () => {

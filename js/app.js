@@ -10,7 +10,7 @@ import { KINDS, kindOf, burn, parseSteps, parsePlan, guessMinutes } from './move
 import { startCamera, readPhoto, validEan } from './scan.js';
 import { h, icon, nf, gf, kg, parse, ring, meter, toast, ask } from './ui.js';
 
-export const VERSION = '1.10.0';
+export const VERSION = '1.10.1';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const MEAL_ICONS = ['cup', 'fork', 'bowl', 'apple'];
@@ -164,19 +164,20 @@ const lastCard = meal_ => {
     return h`<div class="row"><button class="main" data-do="last" data-id="${e.id}"><span class="txt"><span class="name">${e.name}</span><span class="s14 muted">${amount} · ${nf(e.n.kcal * e.g / 100)} kcal</span></span></button><button class="add" data-do="again" data-id="${e.id}" aria-label="${e.name} wieder eintragen">${icon('plus')}</button></div>`;
   })}</section>`;
 };
+// „Zuletzt“ sitzt am unteren Rand des ersten Bildschirms, direkt über „Hinzufügen“. Nährwerte und Knöpfe folgen darunter.
 function meal(v) {
   const items = mealItems(S.day, v.meal), t = total(items), goal = goalOf(S.day);
-  return h`${backBar()}<div class="title"><h1>${MEALS[v.meal]}</h1><span class="sub-t">${dayTitle(S.day)}${items.length > 0 && `, ${nf(t.sum.kcal)} kcal`}</span></div>
+  return h`<div class="fill">${backBar()}<div class="title"><h1>${MEALS[v.meal]}</h1><span class="sub-t">${dayTitle(S.day)}${items.length > 0 && `, ${nf(t.sum.kcal)} kcal`}</span></div>
   <div class="stack">${openPlans(S.day, v.meal).map(p => h`<section class="card between"><button class="txt" data-do="recipe" data-id="${p.recipe}"><span class="s14 muted">Geplant</span><br><b>${p.name}</b></button><button class="chip" data-do="eat-plan" data-id="${p.id}">Eintragen</button></section>`)}
-  ${items.length ? h`
-    ${restHint(goal)}
-    <section class="card flat">${items.map(e => h`<div class="row"><button class="main" data-do="edit" data-id="${e.id}"><span class="txt"><span class="name">${e.name}</span><span class="s14 muted">${e.quick ? 'Schnelleintrag' : `${nf(e.g, 1)} ${e.unit || 'g'}`}${known(e.n.p) && ` · ${gf(e.n.p * e.g / 100)} g Protein`}</span></span><span class="val">${nf(e.n.kcal * e.g / 100)} kcal</span></button></div>`)}</section>
-    ${lastCard(v.meal)}
+  ${items.length ? h`${restHint(goal)}
+    <section class="card flat">${items.map(e => h`<div class="row"><button class="main" data-do="edit" data-id="${e.id}"><span class="txt"><span class="name">${e.name}</span><span class="s14 muted">${e.quick ? 'Schnelleintrag' : `${nf(e.g, 1)} ${e.unit || 'g'}`}${known(e.n.p) && ` · ${gf(e.n.p * e.g / 100)} g Protein`}</span></span><span class="val">${nf(e.n.kcal * e.g / 100)} kcal</span></button></div>`)}</section>`
+    : h`<p class="empty">Noch nichts eingetragen.</p>`}</div>
+  <div class="dock">${lastCard(v.meal)}</div></div>
+  ${items.length > 0 && h`<div class="stack more">
     <section class="card">${nutrients(t.sum, t.miss, t.count)}</section>
     <button class="btn soft" data-do="save-template">Als Vorlage speichern</button>
-    <label class="btn soft" style="position:relative">Auf anderen Tag kopieren<input type="date" class="cover" data-in="copy-meal" data-meal="${v.meal}" aria-label="Zieltag wählen" style="position:absolute;inset:0;opacity:0;width:100%;height:100%"></label>`
-    : h`<p class="empty">Noch nichts eingetragen.</p>${lastCard(v.meal)}`}
-  </div><div class="cta"><button class="btn" data-do="add" data-meal="${v.meal}">${icon('plus')}Hinzufügen</button></div>`;
+    <label class="btn soft" style="position:relative">Auf anderen Tag kopieren<input type="date" class="cover" data-in="copy-meal" data-meal="${v.meal}" aria-label="Zieltag wählen" style="position:absolute;inset:0;opacity:0;width:100%;height:100%"></label></div>`}
+  <div class="cta"><button class="btn" data-do="add" data-meal="${v.meal}">${icon('plus')}Hinzufügen</button></div>`;
 }
 
 // ---------- Eintragen ----------
@@ -837,7 +838,7 @@ async function foundEan(ean) {
 const TABS = { heute, rezepte, verlauf, ziele }, VIEWS = { details, meal, add, food, own, quick, template, goals, profile, nutrient, week, shares, recipe, recipeForm, paste, planPick, schedule, shop, move, moveForm, workoutForm, planPaste, steps: stepsForm, settings, templateForm };
 function render() {
   const v = top();
-  app.className = v ? `sub${['meal', 'food', 'own', 'quick', 'template', 'goals', 'profile', 'shares', 'recipe', 'recipeForm', 'paste', 'schedule', 'moveForm', 'workoutForm', 'planPaste', 'steps', 'templateForm'].includes(v.type) ? ' has-cta' : ''}` : '';
+  app.className = v ? `sub${['meal', 'food', 'own', 'quick', 'template', 'goals', 'profile', 'shares', 'recipe', 'recipeForm', 'paste', 'schedule', 'moveForm', 'workoutForm', 'planPaste', 'steps', 'templateForm'].includes(v.type) ? ' has-cta' : ''}${v.type === 'meal' ? ' meal-page' : ''}` : '';
   app.innerHTML = v ? VIEWS[v.type](v) : TABS[S.tab]();
   // Auf Unterseiten gehört waagerechtes Wischen der App, sonst bricht das iPhone die Geste ab
   document.documentElement.classList.toggle('subpage', !!v);
