@@ -10,7 +10,7 @@ import { KINDS, kindOf, burn, parseSteps, parsePlan, guessMinutes } from './move
 import { startCamera, readPhoto, validEan } from './scan.js';
 import { h, icon, nf, gf, kg, parse, ring, meter, toast, ask } from './ui.js';
 
-export const VERSION = '1.10.1';
+export const VERSION = '1.11.0';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const MEAL_ICONS = ['cup', 'fork', 'bowl', 'apple'];
@@ -170,7 +170,7 @@ function meal(v) {
   return h`<div class="fill">${backBar()}<div class="title"><h1>${MEALS[v.meal]}</h1><span class="sub-t">${dayTitle(S.day)}${items.length > 0 && `, ${nf(t.sum.kcal)} kcal`}</span></div>
   <div class="stack">${openPlans(S.day, v.meal).map(p => h`<section class="card between"><button class="txt" data-do="recipe" data-id="${p.recipe}"><span class="s14 muted">Geplant</span><br><b>${p.name}</b></button><button class="chip" data-do="eat-plan" data-id="${p.id}">Eintragen</button></section>`)}
   ${items.length ? h`${restHint(goal)}
-    <section class="card flat">${items.map(e => h`<div class="row"><button class="main" data-do="edit" data-id="${e.id}"><span class="txt"><span class="name">${e.name}</span><span class="s14 muted">${e.quick ? 'Schnelleintrag' : `${nf(e.g, 1)} ${e.unit || 'g'}`}${known(e.n.p) && ` · ${gf(e.n.p * e.g / 100)} g Protein`}</span></span><span class="val">${nf(e.n.kcal * e.g / 100)} kcal</span></button></div>`)}</section>`
+    <section class="card flat">${items.map(e => h`<div class="row swipe" data-swipe="${e.id}"><button class="main" data-do="edit" data-id="${e.id}"><span class="txt"><span class="name">${e.name}</span><span class="s14 muted">${e.quick ? 'Schnelleintrag' : `${nf(e.g, 1)} ${e.unit || 'g'}`}${known(e.n.p) && ` · ${gf(e.n.p * e.g / 100)} g Protein`}</span></span><span class="val">${nf(e.n.kcal * e.g / 100)} kcal</span></button><button class="del" data-do="del-entry" data-id="${e.id}" aria-label="${e.name} löschen">Löschen</button></div>`)}</section>`
     : h`<p class="empty">Noch nichts eingetragen.</p>`}</div>
   <div class="dock">${lastCard(v.meal)}</div></div>
   ${items.length > 0 && h`<div class="stack more">
@@ -974,6 +974,7 @@ const DO = {
     const f = data.foods.get(e.foodId) || { id: e.foodId, src: 'own', portions: [] };
     openFood({ ...f, name: e.name, unit: e.unit, n: e.n }, e.meal, { entry: e });
   },
+  'del-entry': d => deleteEntry(d.id),
   remove: async () => {
     const e = top().entry;
     await del('entries', e.id);
@@ -1278,6 +1279,14 @@ const FORM = {
   },
 };
 
+async function deleteEntry(id) {
+  const e = data.entries.get(id);
+  if (!e) return;
+  await del('entries', id);
+  render();
+  toast(`${e.name} gelöscht`, 'Rückgängig', async () => { await put('entries', e); render(); });
+}
+
 // Schreibfehler (zum Beispiel voller Speicher) nie still verschlucken
 const guard = p => Promise.resolve(p).catch(e => { console.error(e); toast('Das konnte nicht gespeichert werden.'); });
 document.addEventListener('click', e => { const el = e.target.closest('[data-do]'); if (el && !el.disabled) guard(DO[el.dataset.do](el.dataset, el)); });
@@ -1342,6 +1351,60 @@ function swipeEnd() {
 }
 document.addEventListener('touchend', swipeEnd);
 document.addEventListener('touchcancel', swipeEnd);
+
+// Eintrag einer Mahlzeit nach links wischen zeigt „Löschen“, weit gewischt löscht sofort, wie in iPhone-Listen
+const OPEN = 96;
+let openRow = null, drag = null, dragged = 0;
+function setRow(el, x, ease) {
+  el.classList.toggle('ease', !!ease);
+  el.querySelector('.main').style.transform = x ? `translateX(${-x}px)` : '';
+  const button = el.querySelector('.del');
+  button.style.width = x ? `${Math.max(0, x - 8)}px` : '';
+  button.style.visibility = x ? 'visible' : '';
+}
+document.addEventListener('pointerdown', () => { dragged = 0; });
+document.addEventListener('touchstart', e => {
+  const el = e.target.closest?.('.row.swipe'), t = e.touches[0];
+  if (openRow && openRow !== el) { setRow(openRow, 0, true); openRow = null; }
+  // Der linke Rand bleibt dem Zurückwischen
+  drag = el && e.touches.length === 1 && t.clientX > 30 ? { el, x: t.clientX, y: t.clientY, from: el === openRow ? OPEN : 0, now: 0, on: false } : null;
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (!drag) return;
+  const left = drag.x - e.touches[0].clientX, dy = Math.abs(e.touches[0].clientY - drag.y);
+  if (!drag.on) {
+    if (dy > 10 && dy > Math.abs(left)) { drag = null; return; }          // senkrecht, also normales Scrollen
+    if (!drag.from && left <= 0) return;
+    if (Math.abs(left) >= dy && e.cancelable) e.preventDefault();
+    if (Math.abs(left) <= 10) return;
+    drag.on = true;
+  }
+  if (e.cancelable) e.preventDefault();
+  drag.now = Math.max(0, Math.min(drag.el.clientWidth, drag.from + left));
+  setRow(drag.el, drag.now);
+}, { passive: false });
+function dragEnd(e) {
+  const d = drag;
+  drag = null;
+  if (!d?.on) return;
+  dragged = e.timeStamp;
+  const width = d.el.clientWidth;
+  if (e.type === 'touchend' && d.now > width * .6) { openRow = null; setRow(d.el, width, true); return guard(deleteEntry(d.el.dataset.swipe)); }
+  openRow = d.now > OPEN / 2 ? d.el : null;
+  setRow(d.el, openRow ? OPEN : 0, true);
+}
+document.addEventListener('touchend', dragEnd);
+document.addEventListener('touchcancel', dragEnd);
+// Das Wischen selbst öffnet nichts, und ein Tipp auf die offene Zeile schließt sie nur
+document.addEventListener('click', e => {
+  const el = e.target.closest('.row.swipe');
+  if (!el) return;
+  const fromDrag = dragged && e.timeStamp - dragged < 400;
+  if (!fromDrag && (el !== openRow || e.target.closest('.del'))) return;
+  e.stopPropagation();
+  e.preventDefault();
+  if (!fromDrag) { setRow(el, 0, true); openRow = null; }
+}, true);
 
 // Über Mitternacht offen geblieben: beim Zurückkommen auf den neuen Tag springen
 document.addEventListener('visibilitychange', () => {
