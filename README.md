@@ -10,6 +10,7 @@ Kalorien und Nährwerte zählen, kostenlos und ohne Konto. Alle Daten bleiben au
 - Rezepte: Bibliothek mit 32 Rezepten, eigene Rezepte, Zutatenlisten einfügen, Wochenplan mit Einkaufsliste
 - Training und Aktivitäten: Trainingstage aus der Gym-App einfügen, Joggen, Inliner und mehr mit geschätztem Verbrauch, Schritte; das Tagesziel passt sich an
 - Vom linken Rand wischen geht eine Seite zurück
+- Eintrag in einer Mahlzeit nach links wischen zum Löschen, mit „Rückgängig“
 - Zahnrad oben rechts: Design, Backup und Informationen zur App
 - Vier Stile in fünf Farben
 

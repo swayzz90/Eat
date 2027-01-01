@@ -248,6 +248,23 @@ try {
     await shot('65-bewegung'); await go('Heute'); const after = await goal(); assert.ok(after > rest + 300, `${rest} -> ${after}`); /* ersetzt den pauschalen Trainingstag */ await has('Inliner um 18:30, Pull, 12.000 Schritte'); await shot('66-heute');
     await go('Training und Bewegung'); await go('Inliner entfernen'); await has('Inliner entfernt'); await go('Heute'); assert.ok(await goal() < after); await go('Ziele', true);
   });
+  await step('Eintrag nach links wischen löscht', async () => {
+    const cdp = await ctx.newCDPSession(page), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    await page.locator('.nav button').first().click(); await page.locator('.row .main', { hasText: 'Frühstück' }).click();
+    const rows = page.locator('.row.swipe'), n = await rows.count(), name = await rows.first().locator('.name').innerText();
+    const swipe = async part => {
+      const b = await rows.first().boundingBox(), y = b.y + b.height / 2, from = b.x + b.width - 10;
+      await touch('touchStart', from, y); for (let i = 1; i <= 6; i++) { await touch('touchMove', from - b.width * part * i / 6, y); await page.waitForTimeout(30); } await touch('touchEnd'); await page.waitForTimeout(350);
+    };
+    const button = rows.first().locator('.del');
+    await swipe(.08); assert.equal(await button.isVisible(), false, 'zu kurz'); assert.equal(await page.locator('#app h1').innerText(), 'Frühstück');
+    await swipe(.3); assert.ok(await button.isVisible()); await shot('73-wischen', false);
+    await rows.first().locator('.main').click(); await page.waitForTimeout(300); assert.equal(await button.isVisible(), false, 'Tipp schließt'); assert.equal(await page.locator('#app h1').innerText(), 'Frühstück');
+    await swipe(.3); await button.click(); await has(`${name} gelöscht`); assert.equal(await rows.count(), n - 1);
+    await go('Rückgängig'); await page.waitForTimeout(200); assert.equal(await rows.count(), n);
+    await swipe(.8); await has(`${name} gelöscht`); assert.equal(await rows.count(), n - 1); await go('Rückgängig'); await page.waitForTimeout(200); assert.equal(await rows.count(), n);
+    await page.locator('[data-do=back]').click();
+  });
   await step('Vom linken Rand wischen geht zurück', async () => {
     const cdp = await ctx.newCDPSession(page), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' || type === 'touchCancel' ? [] : [{ x, y }] });
     const swipe = async (from, to, y = 400) => { await touch('touchStart', from, y); for (let i = 1; i <= 6; i++) { await touch('touchMove', from + (to - from) * i / 6, y); await page.waitForTimeout(40); } await touch('touchEnd'); await page.waitForTimeout(350); };
