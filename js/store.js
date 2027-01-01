@@ -3,7 +3,7 @@ import { DEFAULT_GOALS } from './nutri.js';
 import { stepBurn, baseSteps, kindOf } from './move.js';
 
 const NAME = 'eat-tracker', STORES = ['foods', 'entries', 'days', 'templates', 'settings', 'recipes', 'plan', 'moves', 'workouts'];
-const FIRST = { id: 'main', goals: DEFAULT_GOALS, goalsSet: false, profile: null, water: 2500, shares: null, learned: null, favRecipes: [], shop: null, moveShare: 75, baseSteps: null, style: 'B', color: 1, lastBackup: null, backupAsked: null, firstUse: null, aim: null, manualGoals: false };
+const FIRST = { id: 'main', goals: DEFAULT_GOALS, goalsSet: false, profile: null, water: 2500, shares: null, learned: null, favRecipes: [], shop: null, moveShare: 75, baseSteps: null, style: 'D', color: 2, lastBackup: null, backupAsked: null, firstUse: null, aim: null, manualGoals: false };
 
 let db;
 export const data = { foods: new Map(), entries: new Map(), days: new Map(), templates: new Map(), recipes: new Map(), plan: new Map(), moves: new Map(), workouts: new Map(), settings: { ...FIRST } };

@@ -308,6 +308,13 @@ try {
     }
     await page.locator('[data-do=style][data-k=D]').click(); await page.locator('[data-do=color][data-k="3"]').click(); await page.waitForTimeout(100);
   });
+  await step('Einmalig auf Glas hell in Blau', async () => {
+    const look = () => page.evaluate(() => [document.documentElement.dataset.style, document.documentElement.dataset.color]);
+    await page.evaluate(async () => { const { set } = await import('./js/store.js'); await set({ style: 'B', color: 4, look9: false }); }); await page.reload(); await has('Einstellungen').catch(() => has('Heute'));
+    assert.deepEqual(await look(), ['D', '2']);
+    await page.evaluate(async () => { const { set } = await import('./js/store.js'); await set({ style: 'D', color: 3 }); }); await page.reload(); await has('Heute'); assert.deepEqual(await look(), ['D', '3'], 'nur einmal');
+    await page.locator('.head [data-do=settings]').click();
+  });
   await step('Neustart ohne Internet', async () => {
     await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForTimeout(300); offline = true; server.closeAllConnections(); server.close();
     await page.reload(); await has('Heute'); assert.deepEqual(await page.evaluate(() => [document.documentElement.dataset.style, document.documentElement.dataset.color]), ['D', '3']); await has('82,1 kg');
