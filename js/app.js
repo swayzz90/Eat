@@ -10,7 +10,7 @@ import { KINDS, kindOf, burn, parseSteps, parsePlan, guessMinutes } from './move
 import { startCamera, readPhoto, validEan } from './scan.js';
 import { h, icon, nf, gf, kg, parse, ring, meter, toast, ask } from './ui.js';
 
-export const VERSION = '1.12.0';
+export const VERSION = '1.13.0';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const MEAL_ICONS = ['cup', 'fork', 'bowl', 'apple'];
@@ -72,7 +72,7 @@ function heute() {
   const miss = total(entries).miss;
   const extra = (name, k, max, digits = 0) => { const none = entries.length && miss[k] >= entries.length; return h`<div class="macro"><span>${name}</span><span><b>${none ? '–' : nf(t[k], digits)}</b> / ${nf(max)} g</span>${meter(t[k] / max, 'x')}</div>`; };
   return h`
-  <header class="head"><h1>${dayTitle(S.day)}</h1><div class="tools"><label class="date">${dayDate(S.day).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}${icon('cal')}<input type="date" value="${S.day}" data-in="day" aria-label="Tag wählen"></label>${gear()}</div></header>
+  <header class="head"><div class="brand"><img src="icons/icon-180.png" alt="" width="34" height="34"><h1 class="${dayTitle(S.day).length > 7 && 'long'}">${dayTitle(S.day)}</h1></div><div class="tools"><label class="date">${dayDate(S.day).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}${icon('cal')}<input type="date" value="${S.day}" data-in="day" aria-label="Tag wählen"></label>${gear()}</div></header>
   <div class="week" id="week" role="group" aria-label="Woche">${weekOf(S.day).map(d => {
     const g = goalOf(d), k = total(entriesOf(d)).sum.kcal, date = dayDate(d);
     return h`<button class="wd ${d === S.day && 'on'} ${d === today() && 'today'}" data-do="day" data-day="${d}" aria-pressed="${String(d === S.day)}" aria-label="${date.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}"><span>${date.toLocaleDateString('de-DE', { weekday: 'short' }).slice(0, 2)}</span>${ring(k / g.kcal, 40, 3.5, h`<b>${date.getDate()}</b>`)}</button>`;

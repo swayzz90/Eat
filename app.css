@@ -2,6 +2,8 @@
 :root{
   --ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --top:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-bottom,0px);
+  /* Oberkante des Inhalts. iOS zeichnet Web-Apps unter der Statusleiste noch etwa 30px weit unscharf, deshalb beginnt der Inhalt dann tiefer. */
+  --head:calc(var(--top) + 14px + min(var(--top),22px));
 }
 /* Farben für die dunklen Stile */
 html{--ac:#ff8a3d;--on:#241000;--at:var(--ac);--glow:255,138,61;--carb:#5ac8fa;--fat:#ffd60a}
@@ -44,7 +46,9 @@ html{background:var(--base);-webkit-text-size-adjust:100%}
 body{margin:0;color:var(--ink);font:16px/1.35 var(--ui);-webkit-font-smoothing:antialiased;overscroll-behavior-y:none;min-height:100vh}
 /* Der Hintergrund steht fest, die Karten laufen darüber. Echte Unschärfe nur dort, wo etwas darunter durchläuft. */
 body::before{content:"";position:fixed;inset:0;height:100lvh;z-index:-1;background:var(--page);pointer-events:none}
-body::after{content:"";position:fixed;left:0;right:0;top:0;height:calc(var(--top) + 10px);z-index:20;background:linear-gradient(var(--base) 55%,transparent);pointer-events:none}
+/* Deckender Streifen ganz oben. Ist er fest, voll breit und einfarbig, lässt iOS dort die Unschärfe weg (soweit die Installation es erlaubt). */
+#edge{position:fixed;left:0;right:0;top:0;height:max(var(--top),12px);z-index:20;background-color:var(--base);pointer-events:none}
+#edge::after{content:"";position:absolute;left:0;right:0;top:100%;height:calc(2px + min(var(--top),22px));background:linear-gradient(var(--base),transparent)}
 h1,h2,h3,p,dl,dd,ul,ol{margin:0;padding:0}
 ul,ol{list-style:none}
 button,input,select{font:inherit;color:inherit;letter-spacing:inherit}
@@ -54,13 +58,18 @@ button:disabled{opacity:.45;cursor:default}
 svg.i{width:22px;height:22px;flex:none;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
-#app{max-width:520px;margin:0 auto;padding:calc(var(--top) + 14px) 16px calc(var(--bottom) + 116px)}
+#app{max-width:520px;margin:0 auto;padding:var(--head) 16px calc(var(--bottom) + 116px)}
 #app.sub{padding-bottom:calc(var(--bottom) + 32px)}
 #app.has-cta{padding-bottom:calc(var(--bottom) + 112px)}
 .stack{display:flex;flex-direction:column;gap:12px}
 
 /* Kopf */
 .head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:0 4px;margin-bottom:12px}
+/* App-Symbol neben der Überschrift auf der Startseite */
+.brand{display:flex;align-items:center;gap:9px;align-self:center}
+.brand img{width:34px;height:34px;flex:none;border-radius:9px;box-shadow:0 2px 8px rgba(30,40,80,.18),0 0 0 1px var(--line)}
+.brand h1.long{font-size:27px}
+@media (max-width:340px){.brand{gap:7px}.brand img{width:28px;height:28px;border-radius:8px}.brand h1{font-size:28px}.brand h1.long{font-size:24px}}
 h1{font-size:34px;line-height:1.08;font-weight:700;letter-spacing:-.02em;overflow-wrap:anywhere}
 .sub-t{font-size:15px;color:var(--ash)}
 .date{position:relative;font-size:15px;color:var(--ash);white-space:nowrap;padding:10px 0;display:flex;gap:5px;align-items:center}
@@ -90,7 +99,7 @@ h1{font-size:34px;line-height:1.08;font-weight:700;letter-spacing:-.02em;overflo
 .card.last{max-height:232px;overflow-y:auto;overscroll-behavior:contain}
 /* Mahlzeit: der erste Bildschirm endet 12px über „Hinzufügen“, dort sitzt „Zuletzt“ */
 #app.meal-page{padding-bottom:calc(max(var(--bottom),14px) + 74px)}
-.fill{display:flex;flex-direction:column;min-height:calc(100vh - var(--top) - max(var(--bottom),14px) - 88px);min-height:calc(100dvh - var(--top) - max(var(--bottom),14px) - 88px)}
+.fill{display:flex;flex-direction:column;min-height:calc(100vh - var(--head) - max(var(--bottom),14px) - 74px);min-height:calc(100dvh - var(--head) - max(var(--bottom),14px) - 74px)}
 .dock{display:flex;flex-direction:column;gap:12px;margin-top:auto;padding-top:12px}
 .stack.more{padding-top:calc(max(var(--bottom),14px) + 74px)}
 .card h2{font-size:17px;font-weight:600}
@@ -256,7 +265,7 @@ html.light .ing input{background:rgba(255,255,255,.9)}
 .colors i{width:34px;height:34px;border-radius:50%}
 
 /* Kamera */
-.cam{position:fixed;inset:0;z-index:30;background:#000;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:calc(var(--top) + 14px) 16px calc(max(var(--bottom),14px) + 10px)}
+.cam{position:fixed;inset:0;z-index:30;background:#000;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:var(--head) 16px calc(max(var(--bottom),14px) + 10px)}
 .cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .2s}
 .cam video.ready{opacity:1}
 .cam>*:not(video){position:relative;z-index:1}
@@ -273,7 +282,7 @@ html.light .ing input{background:rgba(255,255,255,.9)}
 /* Hinweise und Rückfragen */
 #toast{position:fixed;z-index:40;left:16px;right:16px;bottom:calc(max(var(--bottom),12px) + 86px);max-width:488px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;border-radius:26px;padding:8px 8px 8px 20px;background:var(--pop);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.3);font-size:15px;font-weight:500;opacity:0;transform:translateY(12px);pointer-events:none;transition:.2s}
 /* Auf der Mahlzeit-Seite oben, sonst verdeckt die Meldung die „Zuletzt“-Liste */
-#app.meal-page~#toast{top:calc(var(--top) + 66px);bottom:auto}
+#app.meal-page~#toast{top:calc(var(--head) + 52px);bottom:auto}
 #toast.on{opacity:1;transform:none;pointer-events:auto}
 #toast button{min-height:44px;padding:0 16px;color:var(--at);font-weight:700}
 dialog{border:1px solid var(--line);border-radius:28px;background:var(--pop);color:var(--ink);padding:22px;width:min(360px,calc(100% - 40px));box-shadow:0 20px 60px rgba(0,0,0,.4)}
