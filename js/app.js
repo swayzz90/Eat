@@ -10,7 +10,7 @@ import { KINDS, kindOf, burn, parseSteps, parsePlan, guessMinutes } from './move
 import { startCamera, readPhoto, validEan } from './scan.js';
 import { h, icon, nf, gf, kg, parse, ring, meter, toast, ask } from './ui.js';
 
-export const VERSION = '1.13.0';
+export const VERSION = '1.14.0';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const MEAL_ICONS = ['cup', 'fork', 'bowl', 'apple'];
@@ -60,10 +60,12 @@ const gear = () => h`<button class="pill round" data-do="settings" aria-label="E
 // ---------- Heute ----------
 // Das E aus dem App-Symbol, ohne Kachel, in der gewählten Farbe
 const LOGO = h`<svg class="logo" viewBox="262 276 498 472" width="30" height="28" aria-hidden="true"><defs><linearGradient id="logo-light" x1="0" y1="0" x2="0" y2="1"><stop style="stop-color:var(--ac);stop-opacity:.82"/><stop offset="1" style="stop-color:var(--ac)"/></linearGradient></defs><g fill="url(#logo-light)" stroke="url(#logo-light)" stroke-width="14" stroke-linejoin="round"><path d="M322 412C330 341.6 382.5 284 456.4 284H752C734 348 684.8 412 617.6 412Z"/><path d="M296 576C304 505.6 356.5 448 430.4 448H626C608 512 558.8 576 491.6 576Z"/><path d="M270 740C278 669.6 330.5 612 404.4 612H700C682 676 632.8 740 565.6 740Z"/></g></svg>`;
-// Der große Kalorienring. Das Leuchten ist ein zweiter, weichgezeichneter Bogen, weil das iPhone CSS-Schatten an SVG-Formen nicht zeigt.
+// Der große Kalorienring. Das Leuchten sind weichgezeichnete Bögen darunter und ein heller Kern darauf, weil das iPhone CSS-Schatten an SVG-Formen nicht zeigt.
 const bigRing = (share, inner) => {
-  const r = 88, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, share)), arc = `${(c * v).toFixed(1)} ${c.toFixed(1)}`;
-  return h`<span class="ring big-ring"><svg class="r" width="196" height="196" stroke-width="16" aria-hidden="true"><defs><linearGradient id="ring-light" x1="0" y1="0" x2="1" y2="1"><stop style="stop-color:var(--ac);stop-opacity:.6"/><stop offset="1" style="stop-color:var(--ac)"/></linearGradient><filter id="ring-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8"/></filter></defs><circle class="t" cx="98" cy="98" r="${r}"/>${v > 0 && h`<circle class="glow" cx="98" cy="98" r="${r}" stroke-dasharray="${arc}" filter="url(#ring-glow)"/><circle class="v" cx="98" cy="98" r="${r}" stroke-dasharray="${arc}" style="stroke:url(#ring-light)"/>`}</svg>${inner}</span>`;
+  const r = 88, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, share)), dash = `${(c * v).toFixed(1)} ${c.toFixed(1)}`;
+  const arc = (cls, width, filter) => h`<circle class="${cls}" cx="98" cy="98" r="${r}" stroke-width="${width}" stroke-dasharray="${dash}" ${filter && h`filter="url(#${filter})"`}/>`;
+  const blur = (id, by) => h`<filter id="${id}" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="${by}"/></filter>`;
+  return h`<span class="ring big-ring"><svg class="r" width="196" height="196" stroke-width="16" aria-hidden="true"><defs><linearGradient id="ring-light" x1="0" y1="0" x2="1" y2="1"><stop style="stop-color:var(--ac)"/><stop offset="1" style="stop-color:var(--lumen)"/></linearGradient>${blur('glow-wide', 12)}${blur('glow-near', 5)}${blur('glow-core', 1.5)}</defs><circle class="t" cx="98" cy="98" r="${r}"/>${v > 0 && [arc('glow', 24, 'glow-wide'), arc('glow', 18, 'glow-near'), h`<circle class="v" cx="98" cy="98" r="${r}" stroke-dasharray="${dash}" style="stroke:url(#ring-light)"/>`, arc('core', 4, 'glow-core')]}</svg>${inner}</span>`;
 };
 function heute() {
   const goal = goalOf(S.day), entries = entriesOf(S.day), t = total(entries).sum, info = dayInfo(S.day), set_ = data.settings;
