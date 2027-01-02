@@ -10,7 +10,7 @@ import { KINDS, kindOf, burn, parseSteps, parsePlan, guessMinutes } from './move
 import { startCamera, readPhoto, validEan } from './scan.js';
 import { h, icon, nf, gf, kg, parse, ring, meter, toast, ask } from './ui.js';
 
-export const VERSION = '1.12.0';
+export const VERSION = '1.13.0';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const MEAL_ICONS = ['cup', 'fork', 'bowl', 'apple'];
@@ -58,6 +58,8 @@ const mealItems = (day, meal) => entriesOf(day).filter(e => e.meal === meal);
 const gear = () => h`<button class="pill round" data-do="settings" aria-label="Einstellungen">${icon('gear')}</button>`;
 
 // ---------- Heute ----------
+// Das E aus dem App-Symbol, ohne Kachel, in der gewählten Farbe
+const LOGO = h`<svg class="logo" viewBox="262 276 498 472" width="30" height="28" aria-hidden="true"><defs><linearGradient id="logo-light" x1="0" y1="0" x2="0" y2="1"><stop style="stop-color:var(--ac);stop-opacity:.82"/><stop offset="1" style="stop-color:var(--ac)"/></linearGradient></defs><g fill="url(#logo-light)" stroke="url(#logo-light)" stroke-width="14" stroke-linejoin="round"><path d="M322 412C330 341.6 382.5 284 456.4 284H752C734 348 684.8 412 617.6 412Z"/><path d="M296 576C304 505.6 356.5 448 430.4 448H626C608 512 558.8 576 491.6 576Z"/><path d="M270 740C278 669.6 330.5 612 404.4 612H700C682 676 632.8 740 565.6 740Z"/></g></svg>`;
 // Der große Kalorienring. Das Leuchten ist ein zweiter, weichgezeichneter Bogen, weil das iPhone CSS-Schatten an SVG-Formen nicht zeigt.
 const bigRing = (share, inner) => {
   const r = 88, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, share)), arc = `${(c * v).toFixed(1)} ${c.toFixed(1)}`;
@@ -72,7 +74,7 @@ function heute() {
   const miss = total(entries).miss;
   const extra = (name, k, max, digits = 0) => { const none = entries.length && miss[k] >= entries.length; return h`<div class="macro"><span>${name}</span><span><b>${none ? '–' : nf(t[k], digits)}</b> / ${nf(max)} g</span>${meter(t[k] / max, 'x')}</div>`; };
   return h`
-  <header class="head"><h1>${dayTitle(S.day)}</h1><div class="tools"><label class="date">${dayDate(S.day).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}${icon('cal')}<input type="date" value="${S.day}" data-in="day" aria-label="Tag wählen"></label>${gear()}</div></header>
+  <header class="head"><div class="brand">${LOGO}<h1 class="${dayTitle(S.day).length > 7 && 'long'}">${dayTitle(S.day)}</h1></div><div class="tools"><label class="date">${dayDate(S.day).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}${icon('cal')}<input type="date" value="${S.day}" data-in="day" aria-label="Tag wählen"></label>${gear()}</div></header>
   <div class="week" id="week" role="group" aria-label="Woche">${weekOf(S.day).map(d => {
     const g = goalOf(d), k = total(entriesOf(d)).sum.kcal, date = dayDate(d);
     return h`<button class="wd ${d === S.day && 'on'} ${d === today() && 'today'}" data-do="day" data-day="${d}" aria-pressed="${String(d === S.day)}" aria-label="${date.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}"><span>${date.toLocaleDateString('de-DE', { weekday: 'short' }).slice(0, 2)}</span>${ring(k / g.kcal, 40, 3.5, h`<b>${date.getDate()}</b>`)}</button>`;
