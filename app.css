@@ -6,11 +6,12 @@
   --head:calc(var(--top) + 14px + min(var(--top),22px));
 }
 /* Farben für die dunklen Stile */
-html{--ac:#ff8a3d;--on:#241000;--at:var(--ac);--glow:255,138,61;--carb:#5ac8fa;--fat:#ffd60a}
-html[data-color="2"]{--ac:#4aa3ff;--on:#00142b;--glow:74,163,255;--carb:#ff9f43}
-html[data-color="3"]{--ac:#3fdc7f;--on:#00210e;--glow:63,220,127}
-html[data-color="4"]{--ac:#b18cff;--on:#16052f;--glow:177,140,255}
-html[data-color="5"]{--ac:#ff6470;--on:#2b0004;--glow:255,100,112}
+/* --lumen ist die helle Leuchtfarbe für Ring und Balken, auch in den hellen Stilen */
+html{--lumen:#ff8a3d;--ac:#ff8a3d;--on:#241000;--at:var(--ac);--glow:255,138,61;--carb:#5ac8fa;--fat:#ffd60a}
+html[data-color="2"]{--lumen:#4aa3ff;--ac:#4aa3ff;--on:#00142b;--glow:74,163,255;--carb:#ff9f43}
+html[data-color="3"]{--lumen:#3fdc7f;--ac:#3fdc7f;--on:#00210e;--glow:63,220,127}
+html[data-color="4"]{--lumen:#b18cff;--ac:#b18cff;--on:#16052f;--glow:177,140,255}
+html[data-color="5"]{--lumen:#ff6470;--ac:#ff6470;--on:#2b0004;--glow:255,100,112}
 /* Farben für die hellen Stile: kräftiger, damit sie auf Weiß lesbar bleiben */
 html.light{--ac:#f4690b;--on:#1f0c00;--at:#b14600;--glow:244,105,11;--carb:#2b8fd6;--fat:#c99700}
 html.light[data-color="2"]{--ac:#1a6fe8;--on:#fff;--at:#1660cc;--glow:26,111,232;--carb:#e8740c}
@@ -110,7 +111,10 @@ h1{font-size:34px;line-height:1.08;font-weight:700;letter-spacing:-.02em;overflo
 .goal .hero{align-self:center;text-align:center;border-radius:50%}
 .big-ring{width:196px;height:196px}
 .big-ring svg.r{overflow:visible}
-.big-ring .glow{stroke:var(--ac);stroke-linecap:round;opacity:.8}
+.big-ring circle{stroke-linecap:round}
+.big-ring .glow{stroke:var(--lumen)}
+.big-ring .core{stroke:#fff;opacity:.6}
+.big-ring .t{stroke-linecap:butt}
 .big-ring .mid{display:flex;flex-direction:column;align-items:center;gap:3px}
 .big-ring .big{font-size:46px}
 .goal>.chip{align-self:center}
@@ -124,8 +128,11 @@ select.chip{font-size:16px;border:0}
 .macro{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--ash);white-space:nowrap}
 .macro b{font-size:23px;font-weight:700;color:var(--ink);letter-spacing:-.03em}
 /* Schräge Balken in der Blattform des App-Symbols */
-.meter{height:11px;border-radius:8px 2px;background:var(--track);overflow:hidden;transform:skewX(-24deg)}
+.meter{height:11px;border-radius:8px 2px;background:var(--track);transform:skewX(-24deg)}
 .meter i{display:block;height:100%;border-radius:8px 2px;background:linear-gradient(90deg,var(--ac),rgba(var(--glow),.5));transition:width .4s}
+/* Auf der Startseite glühen die Balken */
+.goal .meter i{background:linear-gradient(90deg,var(--ac),var(--lumen));box-shadow:inset 0 2px 2px rgba(255,255,255,.55),0 0 7px var(--lumen),0 0 16px var(--lumen)}
+.goal .meter i[style="width:0%"]{box-shadow:none}
 
 /* Listen */
 .row{display:flex;align-items:center;gap:13px;min-height:64px;padding:9px 0;border-bottom:1px solid var(--line)}
